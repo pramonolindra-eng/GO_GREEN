@@ -67,7 +67,7 @@ class _HomeContent extends StatelessWidget {
                 const CircleAvatar(
                   radius: 24,
                   backgroundColor: AppColors.primaryLight,
-                  child: Text('👤', style: TextStyle(fontSize: 24)),
+                  child: Text('ðŸ‘¤', style: TextStyle(fontSize: 24)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -99,7 +99,7 @@ class _HomeContent extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.3),
+                    color: AppColors.primary.withValues(alpha: 0.3),
                     blurRadius: 12,
                     offset: const Offset(0, 6),
                   ),
@@ -118,7 +118,7 @@ class _HomeContent extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.25),
+                          color: Colors.white.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(DummyData.userLevel,
@@ -195,11 +195,11 @@ class _HomeContent extends StatelessWidget {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  _catChip('♻️', 'Plastik', AppColors.primaryLight),
-                  _catChip('🍃', 'Organik', AppColors.success),
-                  _catChip('📦', 'Kertas', AppColors.accent),
-                  _catChip('🔌', 'Elektronik', Colors.blueGrey),
-                  _catChip('🥫', 'Logam', Colors.grey),
+                  _catChip('â™»ï¸', 'Plastik', AppColors.primaryLight),
+                  _catChip('ðŸƒ', 'Organik', AppColors.success),
+                  _catChip('ðŸ“¦', 'Kertas', AppColors.accent),
+                  _catChip('ðŸ”Œ', 'Elektronik', Colors.blueGrey),
+                  _catChip('ðŸ¥«', 'Logam', Colors.grey),
                 ],
               ),
             ),
@@ -238,7 +238,7 @@ class _HomeContent extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
+              color: color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 22),

@@ -73,7 +73,7 @@ class ActivityCard extends StatelessWidget {
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color:
-                            _statusColor(activity['status']).withOpacity(0.15),
+                            _statusColor(activity['status']).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(

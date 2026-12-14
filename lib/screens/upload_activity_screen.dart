@@ -42,7 +42,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                     ? Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text('📸', style: TextStyle(fontSize: 72)),
+                          const Text('ðŸ“¸', style: TextStyle(fontSize: 72)),
                           const SizedBox(height: 8),
                           Text('Foto siap diupload',
                               style: GoogleFonts.poppins(
@@ -90,7 +90,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                       border: Border.all(
                         color: selected
                             ? AppColors.primary
-                            : AppColors.textGrey.withOpacity(0.3),
+                            : AppColors.textGrey.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Text(
@@ -126,7 +126,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.accent.withOpacity(0.1),
+                color: AppColors.accent.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -150,7 +150,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                     ? () {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Aktivitas terkirim! 🌱'),
+                            content: Text('Aktivitas terkirim! ðŸŒ±'),
                             backgroundColor: AppColors.success,
                           ),
                         );

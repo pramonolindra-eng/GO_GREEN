@@ -17,7 +17,7 @@ class ArticleDetailScreen extends StatelessWidget {
             Container(
               width: double.infinity,
               height: 200,
-              color: AppColors.primaryLight.withOpacity(0.2),
+              color: AppColors.primaryLight.withValues(alpha: 0.2),
               child: Center(
                 child: Text(article['image'],
                     style: const TextStyle(fontSize: 96)),
@@ -32,7 +32,7 @@ class ArticleDetailScreen extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryLight.withOpacity(0.2),
+                      color: AppColors.primaryLight.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(article['category'],
