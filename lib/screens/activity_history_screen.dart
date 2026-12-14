@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/models.dart';
+import '../state/state.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
 import '../widgets/activity_card.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
@@ -16,23 +18,27 @@ class ActivityHistoryScreen extends StatefulWidget {
 
 class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
   static const _labels = ['Semua', 'Terverifikasi', 'Menunggu', 'Ditolak'];
-  static const _statuses = [null, 'verified', 'pending', 'rejected'];
+  static const List<ActivityStatus?> _statuses = [
+    null,
+    ActivityStatus.verified,
+    ActivityStatus.pending,
+    ActivityStatus.rejected,
+  ];
 
+  final _search = TextEditingController();
   int _tab = 0;
 
-  int _count(String? status) => status == null
-      ? DummyData.activities.length
-      : DummyData.activities.where((e) => e['status'] == status).length;
-
-  List<Map<String, dynamic>> get _items {
-    final status = _statuses[_tab];
-    if (status == null) return DummyData.activities;
-    return DummyData.activities.where((e) => e['status'] == status).toList();
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = _items;
+    final store = context.watch<AppStore>();
+    final status = _statuses[_tab];
+    final items = store.filterActivities(status: status, query: _search.text);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Riwayat Aktivitas')),
@@ -45,11 +51,16 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
               maxWidth: 720,
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
-                child: _summary(),
+                child: _summary(store),
               ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
+          ContentWidth(
+            maxWidth: 720,
+            child: _searchField(),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           ContentWidth(
             maxWidth: 720,
             child: FilterChipRow(
@@ -61,18 +72,26 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: items.isEmpty
-                ? const EmptyState(
-                    icon: Icons.inbox_rounded,
-                    title: 'Belum ada aktivitas',
-                    description:
-                        'Aktivitas dengan status ini akan muncul di sini.',
+                ? EmptyState(
+                    icon: _search.text.trim().isEmpty
+                        ? Icons.inbox_rounded
+                        : Icons.search_off_rounded,
+                    title: _search.text.trim().isEmpty
+                        ? 'Belum ada aktivitas'
+                        : 'Aktivitas tidak ditemukan',
+                    description: _search.text.trim().isEmpty
+                        ? 'Aktivitas dengan status ini akan muncul di sini.'
+                        : 'Coba kata kunci lain atau pilih tab yang berbeda.',
                   )
                 : ContentWidth(
                     maxWidth: 720,
                     child: ListView.builder(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       itemCount: items.length,
-                      itemBuilder: (_, i) => ActivityCard(activity: items[i]),
+                      itemBuilder: (_, i) =>
+                          ActivityCard(activity: items[i].toJson()),
                     ),
                   ),
           ),
@@ -81,32 +100,71 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
     );
   }
 
-  Widget _summary() {
+  Widget _searchField() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: TextField(
+        controller: _search,
+        textInputAction: TextInputAction.search,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          hintText: 'Cari kategori atau deskripsi',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _search.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Hapus pencarian',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () {
+                    _search.clear();
+                    setState(() {});
+                  },
+                ),
+          filled: true,
+          fillColor: AppColors.surface,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: AppRadius.mdAll,
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: AppRadius.mdAll,
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _summary(AppStore store) {
     final tiles = [
       _SummaryTile(
         label: 'Total',
-        value: _count(null),
+        value: store.activities.length,
         icon: Icons.list_alt_rounded,
         bg: AppColors.background,
         fg: AppColors.textPrimary,
       ),
       _SummaryTile(
         label: 'Terverifikasi',
-        value: _count('verified'),
+        value: store.verifiedCount,
         icon: Icons.check_circle_rounded,
         bg: AppColors.primaryContainer,
         fg: AppColors.primaryDark,
       ),
       _SummaryTile(
         label: 'Menunggu',
-        value: _count('pending'),
+        value: store.pendingCount,
         icon: Icons.schedule_rounded,
         bg: AppColors.accentContainer,
         fg: AppColors.warningText,
       ),
       _SummaryTile(
         label: 'Ditolak',
-        value: _count('rejected'),
+        value: store.rejectedCount,
         icon: Icons.cancel_rounded,
         bg: AppColors.dangerContainer,
         fg: AppColors.dangerDark,
