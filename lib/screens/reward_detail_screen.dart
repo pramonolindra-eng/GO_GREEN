@@ -68,7 +68,7 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    final result = context.read<AppStore>().redeem(reward);
+    final result = await context.read<AppStore>().redeemAsync(reward);
     if (!mounted) return;
 
     if (result.isSuccess) {

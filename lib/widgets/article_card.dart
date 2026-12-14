@@ -52,22 +52,33 @@ class ArticleCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryContainer,
-                          borderRadius: AppRadius.xlAll,
-                        ),
-                        child: Text(
-                          article['category'] as String,
-                          style: AppText.caption.copyWith(
-                            color: AppColors.primaryDark,
-                            fontWeight: FontWeight.w600,
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryContainer,
+                              borderRadius: AppRadius.xlAll,
+                            ),
+                            child: Text(
+                              article['category'] as String,
+                              style: AppText.caption.copyWith(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
-                        ),
+                          const Spacer(),
+                          if (article['is_bookmarked'] == true)
+                            const Icon(
+                              Icons.bookmark_rounded,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(

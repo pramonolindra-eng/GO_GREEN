@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../models/models.dart';
 import '../state/state.dart';
 import '../theme.dart';
 import '../widgets/app_icons.dart';
+import '../widgets/app_snackbar.dart';
 import '../widgets/article_card.dart';
 import '../widgets/content_width.dart';
 import '../widgets/section_header.dart';
@@ -17,19 +20,53 @@ class ArticleDetailScreen extends StatefulWidget {
 }
 
 class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
-  // State visual saja.
-  // TODO(logic): simpan bookmark ke penyimpanan.
-  bool _bookmarked = false;
-
   Map<String, dynamic> get article => widget.article;
+
+  Article _resolveArticle(AppStore store) {
+    final id = '${article['id']}';
+    for (final a in store.articles) {
+      if (a.id == id) return a;
+    }
+    return Article.fromJson(article);
+  }
+
+  Future<void> _toggleBookmark(Article current) async {
+    try {
+      final saved = await context.read<AppStore>().toggleBookmark(current.id);
+      if (!mounted) return;
+      AppSnackBar.success(
+        context,
+        saved ? 'Artikel disimpan.' : 'Artikel dihapus dari simpanan.',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            backgroundColor: AppColors.dangerDark,
+            content: Text('Gagal memperbarui simpanan artikel.'),
+          ),
+        );
+    }
+  }
+
+  Future<void> _shareArticle(Article current) async {
+    final summary =
+        '${current.title} (${current.category} • ${current.readTime})\n\n${current.content}';
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (!mounted) return;
+    AppSnackBar.success(context, 'Artikel disalin untuk dibagikan.');
+  }
 
   @override
   Widget build(BuildContext context) {
-    final paragraphs = (article['content'] as String).split('\n\n');
     final store = context.watch<AppStore>();
-    final currentId = '${article['id']}';
+    final current = _resolveArticle(store);
+    final paragraphs = current.content.split('\n\n');
     final others = store.articles
-        .where((a) => a.id != currentId)
+        .where((a) => a.id != current.id)
         .take(2)
         .map((a) => a.toJson())
         .toList();
@@ -45,18 +82,18 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
         actions: [
           IconButton(
             tooltip: 'Bagikan',
-            // TODO(logic): bagikan artikel.
-            onPressed: () {},
+            onPressed: () => _shareArticle(current),
             icon: const Icon(Icons.share_outlined),
           ),
           IconButton(
-            tooltip: _bookmarked ? 'Hapus dari simpanan' : 'Simpan artikel',
-            onPressed: () => setState(() => _bookmarked = !_bookmarked),
+            tooltip:
+                current.isBookmarked ? 'Hapus dari simpanan' : 'Simpan artikel',
+            onPressed: () => _toggleBookmark(current),
             icon: Icon(
-              _bookmarked
+              current.isBookmarked
                   ? Icons.bookmark_rounded
                   : Icons.bookmark_border_rounded,
-              color: _bookmarked ? AppColors.primary : null,
+              color: current.isBookmarked ? AppColors.primary : null,
             ),
           ),
         ],

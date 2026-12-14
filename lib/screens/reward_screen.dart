@@ -8,6 +8,7 @@ import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/reward_card.dart';
+import 'redemption_history_screen.dart';
 import 'reward_detail_screen.dart';
 
 class RewardScreen extends StatefulWidget {
@@ -39,7 +40,39 @@ class _RewardScreenState extends State<RewardScreen> {
     final items = _items(store);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tukar Poin')),
+      appBar: AppBar(
+        title: const Text('Tukar Poin'),
+        actions: [
+          IconButton(
+            tooltip: 'Riwayat Penukaran',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const RedemptionHistoryScreen(),
+              ),
+            ),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.receipt_long_outlined),
+                if (store.redemptions.isNotEmpty)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFD5F05B),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         child: ContentWidth(
           maxWidth: 840,

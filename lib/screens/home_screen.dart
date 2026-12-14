@@ -12,9 +12,11 @@ import '../widgets/points_card.dart';
 import '../widgets/section_header.dart';
 import '../widgets/stat_tile.dart';
 import 'upload_activity_screen.dart';
+import 'activity_detail_screen.dart';
 import 'activity_history_screen.dart';
 import 'reward_screen.dart';
 import 'article_screen.dart';
+import 'notification_list_screen.dart';
 import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -269,7 +271,16 @@ class _HomeContentState extends State<_HomeContent> {
                     : Column(
                         children: [
                           for (final a in activities)
-                            ActivityCard(activity: a.toJson()),
+                            ActivityCard(
+                              activity: a.toJson(),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      ActivityDetailScreen(activity: a),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
               ),
@@ -345,7 +356,7 @@ class _HomeContentState extends State<_HomeContent> {
                 size: 26,
                 color: AppColors.textPrimary,
               ),
-              if (store.pendingCount > 0)
+              if (store.unreadNotificationCount > 0)
                 Positioned(
                   top: 0,
                   right: 0,
@@ -386,7 +397,23 @@ class _HomeContentState extends State<_HomeContent> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Notifikasi', style: AppText.h2),
+                Row(
+                  children: [
+                    Expanded(child: Text('Notifikasi', style: AppText.h2)),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationListScreen(),
+                          ),
+                        );
+                      },
+                      child: const Text('Lihat Semua'),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: AppSpacing.md),
                 if (store.pendingCount == 0 && availableRewards == 0)
                   const EmptyState(
