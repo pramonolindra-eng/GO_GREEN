@@ -8,6 +8,12 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Go Green</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Kamera dipakai untuk mengambil foto bukti aktivitas pengelolaan sampah.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Galeri dipakai untuk memilih foto bukti aktivitas pengelolaan sampah.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Kamera membutuhkan akses mikrofon saat merekam video.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
