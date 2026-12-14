@@ -1,15 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import 'core/api/api.dart';
+import 'core/storage/session_storage.dart';
+import 'screens/splash_screen.dart';
 import 'state/state.dart';
 import 'theme.dart';
-import 'screens/splash_screen.dart';
 
-void main() => runApp(
-      ChangeNotifierProvider(
-        create: (_) => AppStore.seeded(),
-        child: const GoGreenApp(),
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final storage = await PrefsSessionStorage.create();
+  final api = GoGreenApi(ApiClient());
+
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AppStore.seeded(
+        api: api,
+        storage: storage,
       ),
-    );
+      child: const GoGreenApp(),
+    ),
+  );
+}
 
 class GoGreenApp extends StatelessWidget {
   const GoGreenApp({super.key});

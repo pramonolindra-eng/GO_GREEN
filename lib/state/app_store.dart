@@ -1,41 +1,80 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/api/api.dart';
+import '../core/storage/session_storage.dart';
 import '../data/categories.dart';
 import '../data/seed_data.dart';
 import '../models/models.dart';
 import 'redeem_result.dart';
 
-/// Store pusat aplikasi (in-memory) untuk data pengguna, aktivitas, reward,
-/// dan artikel.
+/// Store pusat aplikasi untuk data pengguna, aktivitas, reward, artikel,
+/// sesi auth, dan notifikasi.
 ///
-/// Semua perubahan data lewat class ini agar UI cukup `context.watch<AppStore>()`.
-/// Saat backend tersambung, implementasi method di sini diganti pemanggilan API
-/// tanpa mengubah kontrak untuk UI.
+/// Mendukung dua mode:
+/// - **Demo/Offline** (`useLiveApi == false`): memakai [SeedData] in-memory +
+///   persistensi lokal via [SessionStorage].
+/// - **Live API** (`useLiveApi == true`): sinkron dengan Laravel [GoGreenApi].
 class AppStore extends ChangeNotifier {
   AppStore({
     User? user,
     List<Activity>? activities,
     List<Reward>? rewards,
     List<Article>? articles,
+    List<Redemption>? redemptions,
+    List<NotificationItem>? notifications,
+    GoGreenApi? api,
+    SessionStorage? storage,
+    bool? useLiveApi,
+    bool isAuthenticated = false,
   })  : _user = user ?? SeedData.user(),
-        _activities = activities ?? SeedData.activities(),
-        _rewards = rewards ?? SeedData.rewards(),
-        _articles = articles ?? SeedData.articles();
+        _activities = List.of(activities ?? SeedData.activities()),
+        _rewards = List.of(rewards ?? SeedData.rewards()),
+        _articles = List.of(articles ?? SeedData.articles()),
+        _redemptions = List.of(redemptions ?? const []),
+        _notifications = List.of(notifications ?? const []),
+        _api = api,
+        _storage = storage ?? MemorySessionStorage(),
+        useLiveApi = useLiveApi ?? (api != null && ApiConfig.useLiveApi),
+        _isAuthenticated = isAuthenticated {
+    _api?.client.setTokenProvider(() => _token);
+  }
 
   /// Store dengan data awal dari [SeedData] (sama dengan DummyData).
-  factory AppStore.seeded() => AppStore();
+  factory AppStore.seeded({
+    GoGreenApi? api,
+    SessionStorage? storage,
+    bool? useLiveApi,
+  }) =>
+      AppStore(
+        api: api,
+        storage: storage,
+        useLiveApi: useLiveApi,
+      );
+
+  final GoGreenApi? _api;
+  final SessionStorage _storage;
+  final bool useLiveApi;
 
   User _user;
   final List<Activity> _activities;
   final List<Reward> _rewards;
   final List<Article> _articles;
-  final List<Redemption> _redemptions = [];
+  final List<Redemption> _redemptions;
+  final List<NotificationItem> _notifications;
+
+  String? _token;
+  bool _isAuthenticated;
+  bool _isSyncing = false;
+  Set<String> _readNotificationIds = {};
 
   // ---------------------------------------------------------------- getters
 
   User get user => _user;
   int get points => _user.points;
   String get level => _user.level;
+  bool get isAuthenticated => _isAuthenticated;
+  bool get isSyncing => _isSyncing;
+  String? get token => _token;
 
   /// Aktivitas terbaru lebih dulu.
   List<Activity> get activities => List.unmodifiable(_activities);
@@ -44,8 +83,48 @@ class AppStore extends ChangeNotifier {
 
   List<Article> get articles => List.unmodifiable(_articles);
 
+  List<Article> get bookmarkedArticles =>
+      List.unmodifiable(_articles.where((a) => a.isBookmarked));
+
   /// Riwayat penukaran reward, terbaru lebih dulu.
   List<Redemption> get redemptions => List.unmodifiable(_redemptions);
+
+  /// Daftar notifikasi (dari API atau fallback turunan dari state lokal).
+  List<NotificationItem> get notifications {
+    if (_notifications.isNotEmpty) {
+      return List.unmodifiable(_notifications);
+    }
+    final generated = <NotificationItem>[];
+    if (pendingCount > 0) {
+      generated.add(
+        NotificationItem(
+          id: 'local-pending',
+          title: 'Aktivitas menunggu verifikasi',
+          body: '$pendingCount aktivitas sedang ditinjau (1x24 jam).',
+          readAt: _readNotificationIds.contains('local-pending')
+              ? DateTime.now()
+              : null,
+        ),
+      );
+    }
+    final availableRewards = _rewards.where((r) => r.isAvailable).length;
+    if (availableRewards > 0) {
+      generated.add(
+        NotificationItem(
+          id: 'local-rewards',
+          title: 'Reward tersedia',
+          body: '$availableRewards reward bisa ditukar dengan poinmu.',
+          readAt: _readNotificationIds.contains('local-rewards')
+              ? DateTime.now()
+              : null,
+        ),
+      );
+    }
+    return List.unmodifiable(generated);
+  }
+
+  int get unreadNotificationCount =>
+      notifications.where((n) => !n.isRead).length;
 
   int get totalActivities => _user.totalActivities;
   double get totalWeightKg => _user.totalWeightKg;
@@ -92,6 +171,9 @@ class AppStore extends ChangeNotifier {
     if (category == null || category.isEmpty || category == 'Semua') {
       return articles;
     }
+    if (category == 'Tersimpan') {
+      return bookmarkedArticles;
+    }
     return List.unmodifiable(
       _articles.where((a) => a.category == category),
     );
@@ -108,6 +190,197 @@ class AppStore extends ChangeNotifier {
     }));
   }
 
+  // --------------------------------------------------------- session & auth
+
+  /// Memulihkan sesi tersimpan (token, user, bookmark, status notif).
+  /// Mengembalikan `true` jika pengguna siap masuk ke Home.
+  Future<bool> restoreSession() async {
+    final savedBookmarks = await _storage.readBookmarkedArticleIds();
+    _applyBookmarkedIds(savedBookmarks);
+    _readNotificationIds = await _storage.readReadNotificationIds();
+
+    final savedToken = await _storage.readToken();
+    final savedLoggedIn = await _storage.readLoggedIn();
+    final savedUser = await _storage.readUser();
+
+    if (savedUser != null) {
+      _user = savedUser;
+    }
+
+    if (useLiveApi && _api != null) {
+      if (savedToken == null || savedToken.isEmpty) {
+        _isAuthenticated = false;
+        notifyListeners();
+        return false;
+      }
+      _token = savedToken;
+      try {
+        _user = await _api!.me();
+        _isAuthenticated = true;
+        await _storage.writeUser(_user);
+        await refreshAll();
+        notifyListeners();
+        return true;
+      } on ApiException catch (e) {
+        if (e.isUnauthorized) {
+          await _clearLocalAuth();
+          notifyListeners();
+          return false;
+        }
+        // Offline / server sementara tidak terjangkau, pakai snapshot user.
+        _isAuthenticated = savedUser != null;
+        notifyListeners();
+        return _isAuthenticated;
+      }
+    }
+
+    _token = savedToken;
+    _isAuthenticated = savedLoggedIn;
+    notifyListeners();
+    return _isAuthenticated;
+  }
+
+  Future<void> login({
+    required String email,
+    required String password,
+  }) async {
+    if (useLiveApi && _api != null) {
+      final auth = await _api!.login(email: email, password: password);
+      _token = auth.token;
+      _user = auth.user;
+      _isAuthenticated = true;
+      await _persistSession();
+      await refreshAll();
+      notifyListeners();
+      return;
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    final normalizedEmail = email.trim();
+    if (_user.email.toLowerCase() != normalizedEmail.toLowerCase() &&
+        normalizedEmail.isNotEmpty) {
+      // Jika login dengan email baru di mode demo, perbarui email & nama tampil.
+      final seed = SeedData.user();
+      if (normalizedEmail.toLowerCase() == seed.email.toLowerCase()) {
+        _user = seed;
+      } else {
+        final namePart = normalizedEmail.split('@').first;
+        final displayName = namePart.isEmpty
+            ? seed.name
+            : '${namePart[0].toUpperCase()}${namePart.substring(1)}';
+        _user = _user.copyWith(email: normalizedEmail, name: displayName);
+      }
+    }
+    _token = 'demo-session-token';
+    _isAuthenticated = true;
+    await _persistSession();
+    notifyListeners();
+  }
+
+  Future<void> register({
+    required String name,
+    required String email,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    if (useLiveApi && _api != null) {
+      final auth = await _api!.register(
+        name: name,
+        email: email,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+      );
+      _token = auth.token;
+      _user = auth.user;
+      _isAuthenticated = true;
+      await _persistSession();
+      await refreshAll();
+      notifyListeners();
+      return;
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    _user = User(
+      id: '${DateTime.now().microsecondsSinceEpoch}',
+      name: name.trim(),
+      email: email.trim(),
+      points: 0,
+      level: levelFor(0),
+      totalActivities: 0,
+      totalWeightKg: 0,
+    );
+    _activities.clear();
+    _redemptions.clear();
+    _token = 'demo-session-token';
+    _isAuthenticated = true;
+    await _persistSession();
+    notifyListeners();
+  }
+
+  Future<String> forgotPassword(String email) async {
+    if (useLiveApi && _api != null) {
+      return _api!.forgotPassword(email);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    return 'Instruksi reset password telah dikirim ke ${email.trim()}.';
+  }
+
+  Future<void> logout() async {
+    if (useLiveApi && _api != null && _token != null) {
+      try {
+        await _api!.logout();
+      } catch (_) {
+        // Tetap lanjut hapus sesi lokal meski network/token gagal.
+      }
+    }
+    await _clearLocalAuth();
+    notifyListeners();
+  }
+
+  Future<void> refreshAll() async {
+    if (!useLiveApi || _api == null) return;
+    _isSyncing = true;
+    notifyListeners();
+    try {
+      final dashboard = await _api!.fetchDashboard();
+      _user = dashboard.user;
+      await _storage.writeUser(_user);
+
+      final results = await Future.wait([
+        _api!.fetchActivities(),
+        _api!.fetchRewards(),
+        _api!.fetchArticles(),
+        _api!.fetchRedemptions(),
+        _api!.fetchNotifications(),
+      ]);
+
+      final actList = (results[0] as PaginatedList<Activity>).items;
+      final rewardList = (results[1] as PaginatedList<Reward>).items;
+      final articleList = (results[2] as PaginatedList<Article>).items;
+      final redemptionList = (results[3] as PaginatedList<Redemption>).items;
+      final notifList = results[4] as List<NotificationItem>;
+
+      _activities
+        ..clear()
+        ..addAll(actList);
+      _rewards
+        ..clear()
+        ..addAll(rewardList);
+      _articles
+        ..clear()
+        ..addAll(articleList);
+      _redemptions
+        ..clear()
+        ..addAll(redemptionList);
+      _notifications
+        ..clear()
+        ..addAll(notifList);
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
+  }
+
   // --------------------------------------------------------------- mutations
 
   /// Menambah aktivitas baru berstatus `pending`.
@@ -118,11 +391,13 @@ class AppStore extends ChangeNotifier {
     required String category,
     required String description,
     String? photoUrl,
+    Uint8List? localPhotoBytes,
     double? weightKg,
   }) {
     final cat = categoryByName(category);
     final activity = Activity(
       id: '${DateTime.now().microsecondsSinceEpoch}',
+      categoryId: cat.id,
       category: cat.name,
       points: cat.estimatedPoints,
       status: ActivityStatus.pending,
@@ -131,6 +406,7 @@ class AppStore extends ChangeNotifier {
       description: description.trim(),
       icon: cat.icon,
       photoUrl: photoUrl,
+      localPhotoBytes: localPhotoBytes,
       weightKg: weightKg,
     );
 
@@ -138,6 +414,43 @@ class AppStore extends ChangeNotifier {
     _user = _user.copyWith(totalActivities: _user.totalActivities + 1);
     notifyListeners();
     return activity;
+  }
+
+  /// Mengirim aktivitas baru (lewat API jika live, atau ke store lokal).
+  Future<Activity> submitActivity({
+    required String category,
+    required String description,
+    List<int>? photoBytes,
+    String? photoName,
+    double? weightKg,
+  }) async {
+    if (useLiveApi && _api != null && photoBytes != null) {
+      final cat = categoryByName(category);
+      final created = await _api!.uploadActivity(
+        photoBytes: photoBytes,
+        filename: photoName ?? 'activity.jpg',
+        categoryId: cat.id,
+        description: description,
+        weightKg: weightKg,
+      );
+      _activities.insert(0, created);
+      _user = _user.copyWith(totalActivities: _user.totalActivities + 1);
+      await _storage.writeUser(_user);
+      notifyListeners();
+      return created;
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final created = addActivity(
+      category: category,
+      description: description,
+      photoUrl: photoName,
+      localPhotoBytes:
+          photoBytes == null ? null : Uint8List.fromList(photoBytes),
+      weightKg: weightKg,
+    );
+    await _storage.writeUser(_user);
+    return created;
   }
 
   /// Menandai aktivitas sebagai terverifikasi dan mengkredit poinnya.
@@ -178,7 +491,7 @@ class AppStore extends ChangeNotifier {
     return true;
   }
 
-  /// Menukar [reward] dengan poin pengguna.
+  /// Menukar [reward] dengan poin pengguna (sinkron/lokal).
   ///
   /// Aman dipanggil berulang: poin dan stok dicek langsung dari state
   /// terbaru, sehingga penukaran kedua akan gagal bila poin/stok habis.
@@ -224,6 +537,7 @@ class AppStore extends ChangeNotifier {
         reward: current,
         pointsSpent: current.points,
         createdAt: DateTime.now(),
+        code: _generateCode(),
       ),
     );
 
@@ -234,6 +548,187 @@ class AppStore extends ChangeNotifier {
       pointsLeft: newPoints,
       rewardTitle: current.title,
     );
+  }
+
+  /// Menukar [reward] melalui API jika aktif, atau fallback ke [redeem].
+  Future<RedeemResult> redeemAsync(Reward reward) async {
+    if (!useLiveApi || _api == null) {
+      final result = redeem(reward);
+      if (result.isSuccess) {
+        await _storage.writeUser(_user);
+      }
+      return result;
+    }
+
+    try {
+      final res = await _api!.redeemReward(reward.id);
+      final index = _rewards.indexWhere((r) => r.id == reward.id);
+      if (index != -1) {
+        final current = _rewards[index];
+        _rewards[index] = current.copyWith(
+          stock: current.stock > 0 ? current.stock - 1 : 0,
+        );
+      }
+      _user = _user.copyWith(
+        points: res.userPoints,
+        level: levelFor(res.userPoints),
+      );
+      _redemptions.insert(0, res.redemption);
+      await _storage.writeUser(_user);
+      notifyListeners();
+      return RedeemResult(
+        status: RedeemStatus.success,
+        pointsLeft: res.userPoints,
+        rewardTitle: reward.title,
+      );
+    } on ApiException catch (e) {
+      final status = switch (e.statusCode) {
+        404 => RedeemStatus.notFound,
+        409 when e.message.toLowerCase().contains('stok') =>
+          RedeemStatus.outOfStock,
+        _ => RedeemStatus.insufficientPoints,
+      };
+      return RedeemResult(
+        status: status,
+        pointsLeft: _user.points,
+        rewardTitle: reward.title,
+      );
+    }
+  }
+
+  /// Toggle status bookmark artikel & simpan ke penyimpanan lokal / API.
+  Future<bool> toggleBookmark(String articleId) async {
+    final index = _articles.indexWhere((a) => a.id == articleId);
+    if (index == -1) return false;
+
+    final current = _articles[index];
+    final nextValue = !current.isBookmarked;
+    _articles[index] = current.copyWith(isBookmarked: nextValue);
+    notifyListeners();
+
+    final ids = _articles
+        .where((a) => a.isBookmarked)
+        .map((a) => a.id)
+        .toSet();
+    await _storage.writeBookmarkedArticleIds(ids);
+
+    if (useLiveApi && _api != null) {
+      try {
+        if (nextValue) {
+          await _api!.bookmarkArticle(articleId);
+        } else {
+          await _api!.unbookmarkArticle(articleId);
+        }
+      } catch (_) {
+        // Kembalikan state jika gagal sinkron ke API.
+        _articles[index] = current;
+        notifyListeners();
+        final reverted = _articles
+            .where((a) => a.isBookmarked)
+            .map((a) => a.id)
+            .toSet();
+        await _storage.writeBookmarkedArticleIds(reverted);
+        rethrow;
+      }
+    }
+    return nextValue;
+  }
+
+  Future<void> updateProfile({
+    required String name,
+    required String email,
+  }) async {
+    if (useLiveApi && _api != null) {
+      _user = await _api!.updateProfile(name: name, email: email);
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      _user = _user.copyWith(name: name.trim(), email: email.trim());
+    }
+    await _storage.writeUser(_user);
+    notifyListeners();
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    if (useLiveApi && _api != null) {
+      await _api!.changePassword(
+        currentPassword: currentPassword,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+      );
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    final index = _notifications.indexWhere((n) => n.id == id);
+    if (index != -1 && !_notifications[index].isRead) {
+      _notifications[index] = _notifications[index].copyWith(
+        readAt: DateTime.now(),
+      );
+    }
+    _readNotificationIds = {..._readNotificationIds, id};
+    notifyListeners();
+    await _storage.writeReadNotificationIds(_readNotificationIds);
+    if (useLiveApi && _api != null && !id.startsWith('local-')) {
+      try {
+        await _api!.markNotificationRead(id);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    final now = DateTime.now();
+    for (var i = 0; i < _notifications.length; i++) {
+      if (!_notifications[i].isRead) {
+        _notifications[i] = _notifications[i].copyWith(readAt: now);
+      }
+    }
+    _readNotificationIds = {
+      ..._readNotificationIds,
+      for (final n in notifications) n.id,
+    };
+    notifyListeners();
+    await _storage.writeReadNotificationIds(_readNotificationIds);
+  }
+
+  // --------------------------------------------------------------- helpers
+
+  Future<void> _persistSession() async {
+    await _storage.writeToken(_token);
+    await _storage.writeLoggedIn(_isAuthenticated);
+    await _storage.writeUser(_user);
+  }
+
+  Future<void> _clearLocalAuth() async {
+    _token = null;
+    _isAuthenticated = false;
+    await _storage.clearSession();
+  }
+
+  void _applyBookmarkedIds(Set<String> ids) {
+    if (ids.isEmpty) return;
+    for (var i = 0; i < _articles.length; i++) {
+      final a = _articles[i];
+      if (ids.contains(a.id) != a.isBookmarked) {
+        _articles[i] = a.copyWith(isBookmarked: ids.contains(a.id));
+      }
+    }
+  }
+
+  static String _generateCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var seed = DateTime.now().microsecondsSinceEpoch;
+    final buf = StringBuffer('GG-');
+    for (var i = 0; i < 5; i++) {
+      buf.write(chars[seed % chars.length]);
+      seed ~/= chars.length;
+    }
+    return buf.toString();
   }
 
   /// Level pengguna berdasarkan total poin.

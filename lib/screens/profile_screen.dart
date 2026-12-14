@@ -59,7 +59,8 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    // TODO(logic): hapus sesi/token sebelum kembali ke login.
+    await context.read<AppStore>().logout();
+    if (!context.mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
