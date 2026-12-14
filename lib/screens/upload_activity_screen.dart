@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api/api.dart';
 import '../data/categories.dart';
 import '../state/state.dart';
 import '../theme.dart';
@@ -26,6 +27,7 @@ class UploadActivityScreen extends StatefulWidget {
 class _UploadActivityScreenState extends State<UploadActivityScreen> {
   final _picker = ImagePicker();
   final _desc = TextEditingController();
+  final _weight = TextEditingController();
 
   String _category = kActivityCategories.first.name;
   Uint8List? _photoBytes;
@@ -33,10 +35,12 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
   bool _isPicking = false;
   bool _isSubmitting = false;
   String? _descError;
+  String? _weightError;
 
   @override
   void dispose() {
     _desc.dispose();
+    _weight.dispose();
     super.dispose();
   }
 
@@ -114,24 +118,41 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
     if (_isSubmitting) return;
 
     final error = Validators.activityDescription(_desc.text);
-    setState(() => _descError = error);
-    if (error != null) return;
+    final weightErr = Validators.weightKg(_weight.text);
+    setState(() {
+      _descError = error;
+      _weightError = weightErr;
+    });
+    if (error != null || weightErr != null) return;
+
+    final weightText = _weight.text.trim().replaceAll(',', '.');
+    final parsedWeight = weightText.isEmpty ? null : double.tryParse(weightText);
 
     setState(() => _isSubmitting = true);
-
-    // Simulasi unggah; nanti diganti pemanggilan API (lihat docs/backend).
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-
-    context.read<AppStore>().addActivity(
-          category: _category,
-          description: _desc.text,
-          photoUrl: _photoName,
-        );
-
-    setState(() => _isSubmitting = false);
-    AppSnackBar.success(context, 'Aktivitas terkirim!');
-    Navigator.pop(context);
+    try {
+      await context.read<AppStore>().submitActivity(
+            category: _category,
+            description: _desc.text,
+            photoBytes: _photoBytes,
+            photoName: _photoName,
+            weightKg: parsedWeight,
+          );
+      if (!mounted) return;
+      AppSnackBar.success(context, 'Aktivitas terkirim!');
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _descError = e.firstFieldError('description') ?? _descError;
+        _weightError = e.firstFieldError('weight_kg') ?? _weightError;
+      });
+      _showMessage(e.message, isError: true);
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Gagal mengirim aktivitas. Coba lagi.', isError: true);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   void _showMessage(String message, {bool isError = false}) {
@@ -191,6 +212,21 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
+                AppTextField(
+                  label: 'Perkiraan Berat (kg) • Opsional',
+                  hint: 'Contoh: 1.5',
+                  controller: _weight,
+                  enabled: !_isSubmitting,
+                  errorText: _weightError,
+                  prefixIcon: Icons.scale_rounded,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (value) {
+                    if (_weightError == null) return;
+                    setState(() => _weightError = Validators.weightKg(value));
+                  },
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 AppTextField(
                   label: 'Deskripsi',
                   hint: 'Ceritakan kegiatanmu...',

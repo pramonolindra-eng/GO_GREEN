@@ -8,6 +8,7 @@ import '../widgets/activity_card.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
+import 'activity_detail_screen.dart';
 
 class ActivityHistoryScreen extends StatefulWidget {
   const ActivityHistoryScreen({super.key});
@@ -90,8 +91,19 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       itemCount: items.length,
-                      itemBuilder: (_, i) =>
-                          ActivityCard(activity: items[i].toJson()),
+                      itemBuilder: (_, i) {
+                        final item = items[i];
+                        return ActivityCard(
+                          activity: item.toJson(),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  ActivityDetailScreen(activity: item),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
           ),

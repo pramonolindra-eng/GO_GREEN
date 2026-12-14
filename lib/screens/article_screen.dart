@@ -17,7 +17,13 @@ class ArticleScreen extends StatefulWidget {
 }
 
 class _ArticleScreenState extends State<ArticleScreen> {
-  static const _categories = ['Semua', 'Panduan', 'Tips', 'Edukasi'];
+  static const _categories = [
+    'Semua',
+    'Panduan',
+    'Tips',
+    'Edukasi',
+    'Tersimpan',
+  ];
 
   final _search = TextEditingController();
   int _category = 0;
