@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
+import '../state/state.dart';
 import 'login_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -9,6 +10,8 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+
     return Scaffold(
       appBar: AppBar(title: const Text('Profil Saya')),
       body: SingleChildScrollView(
@@ -26,10 +29,10 @@ class ProfileScreen extends StatelessWidget {
                     child: Text('ðŸ‘¤', style: TextStyle(fontSize: 44)),
                   ),
                   const SizedBox(height: 12),
-                  Text(DummyData.userName,
+                  Text(store.user.name,
                       style: GoogleFonts.poppins(
                           fontSize: 18, fontWeight: FontWeight.bold)),
-                  Text(DummyData.userEmail,
+                  Text(store.user.email,
                       style: GoogleFonts.poppins(
                           fontSize: 12, color: AppColors.textGrey)),
                   const SizedBox(height: 12),
@@ -40,7 +43,7 @@ class ProfileScreen extends StatelessWidget {
                       color: AppColors.accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text('ðŸ† ${DummyData.userLevel}',
+                    child: Text('ðŸ† ${store.level}',
                         style: GoogleFonts.poppins(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -54,15 +57,14 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  Expanded(child: _statBox('Poin', '${DummyData.userPoints}')),
+                  Expanded(child: _statBox('Poin', '${store.points}')),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: _statBox('Aktivitas', '${store.totalActivities}')),
                   const SizedBox(width: 10),
                   Expanded(
                       child: _statBox(
-                          'Aktivitas', '${DummyData.totalActivities}')),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: _statBox(
-                          'Sampah (kg)', '${DummyData.totalWeightKg}')),
+                          'Sampah (kg)', _weightLabel(store.totalWeightKg))),
                 ],
               ),
             ),
@@ -111,6 +113,10 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _weightLabel(double weight) {
+    return weight % 1 == 0 ? '${weight.toInt()}' : weight.toStringAsFixed(1);
   }
 
   Widget _statBox(String label, String value) => Container(
