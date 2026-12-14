@@ -1,141 +1,65 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../theme.dart';
+
 import '../state/state.dart';
+import '../theme.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_icons.dart';
+import '../widgets/content_width.dart';
+import '../widgets/stat_tile.dart';
 import 'login_screen.dart';
+
+void _comingSoon(BuildContext context, String feature) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('$feature segera hadir.')));
+}
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final store = context.watch<AppStore>();
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profil Saya')),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              color: Colors.white,
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 44,
-                    backgroundColor: AppColors.primaryLight,
-                    child: Text('ðŸ‘¤', style: TextStyle(fontSize: 44)),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(store.user.name,
-                      style: GoogleFonts.poppins(
-                          fontSize: 18, fontWeight: FontWeight.bold)),
-                  Text(store.user.email,
-                      style: GoogleFonts.poppins(
-                          fontSize: 12, color: AppColors.textGrey)),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text('ðŸ† ${store.level}',
-                        style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.accent)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(child: _statBox('Poin', '${store.points}')),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: _statBox('Aktivitas', '${store.totalActivities}')),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: _statBox(
-                          'Sampah (kg)', _weightLabel(store.totalWeightKg))),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  _menuItem(Icons.edit, 'Edit Profil', () {}),
-                  _divider(),
-                  _menuItem(Icons.lock_outline, 'Ganti Password', () {}),
-                  _divider(),
-                  _menuItem(Icons.notifications_none, 'Notifikasi', () {}),
-                  _divider(),
-                  _menuItem(Icons.help_outline, 'Bantuan', () {}),
-                  _divider(),
-                  _menuItem(Icons.info_outline, 'Tentang Aplikasi', () {}),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () => _confirmLogout(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.danger,
-                  ),
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Keluar'),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _confirmLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Keluar?',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        content: Text('Kamu yakin ingin keluar dari akun ini?',
-            style: GoogleFonts.poppins()),
+        icon: Container(
+          width: 56,
+          height: 56,
+          decoration: const BoxDecoration(
+            color: AppColors.dangerContainer,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.logout_rounded,
+            size: 28,
+            color: AppColors.dangerDark,
+          ),
+        ),
+        title: const Text('Keluar dari akun?', textAlign: TextAlign.center),
+        content: const Text(
+          'Kamu perlu masuk lagi untuk melanjutkan.',
+          textAlign: TextAlign.center,
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowDirection: VerticalDirection.down,
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.dangerDark,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Keluar'),
           ),
         ],
       ),
     );
-
-    if (confirmed != true || !context.mounted) return;
-
+    if (ok != true || !context.mounted) return;
+    // TODO(logic): hapus sesi/token sebelum kembali ke login.
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -143,38 +67,264 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  String _weightLabel(double weight) {
-    return weight % 1 == 0 ? '${weight.toInt()}' : weight.toStringAsFixed(1);
-  }
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final weight = store.totalWeightKg;
+    final weightLabel = weight == weight.roundToDouble()
+        ? '${weight.round()}'
+        : weight.toStringAsFixed(1);
 
-  Widget _statBox(String label, String value) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-        ),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profil Saya')),
+      body: SingleChildScrollView(
         child: Column(
           children: [
-            Text(value,
-                style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary)),
-            Text(label,
-                style: GoogleFonts.poppins(
-                    fontSize: 11, color: AppColors.textGrey)),
+            _header(context, store),
+            ContentWidth(
+              maxWidth: 640,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: StatTile(
+                              label: 'Poin',
+                              value: AppFormat.number(store.points),
+                              icon: Icons.stars_rounded,
+                              color: AppColors.accent,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: StatTile(
+                              label: 'Aktivitas',
+                              value: '${store.totalActivities}',
+                              icon: Icons.task_alt_rounded,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: StatTile(
+                              label: 'Sampah (kg)',
+                              value: weightLabel,
+                              icon: Icons.scale_rounded,
+                              color: AppIcons.categoryColor('Plastik'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    const _MenuGroup(
+                      title: 'Akun',
+                      items: [
+                        _MenuItem(Icons.edit_rounded, 'Edit Profil'),
+                        _MenuItem(Icons.lock_outline_rounded, 'Ganti Password'),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    const _MenuGroup(
+                      title: 'Lainnya',
+                      items: [
+                        _MenuItem(
+                          Icons.notifications_none_rounded,
+                          'Notifikasi',
+                        ),
+                        _MenuItem(Icons.help_outline_rounded, 'Bantuan'),
+                        _MenuItem(
+                          Icons.info_outline_rounded,
+                          'Tentang Aplikasi',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    ElevatedButton.icon(
+                      onPressed: () => _confirmLogout(context),
+                      icon: const Icon(Icons.logout_rounded, size: 20),
+                      label: const Text('Keluar'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.dangerContainer,
+                        foregroundColor: AppColors.dangerDark,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    // TODO(logic): ambil versi dari package info.
+                    Text(
+                      'Go Green • Versi 1.0.0',
+                      textAlign: TextAlign.center,
+                      style: AppText.caption,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
-      );
+      ),
+    );
+  }
 
-  Widget _menuItem(IconData icon, String title, VoidCallback onTap) => ListTile(
-        leading: Icon(icon, color: AppColors.primary),
-        title: Text(title,
-            style:
-                GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500)),
-        trailing: const Icon(Icons.chevron_right, color: AppColors.textGrey),
-        onTap: onTap,
-      );
+  Widget _header(BuildContext context, AppStore store) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 96,
+            height: 96,
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.primaryLight, width: 3),
+            ),
+            child: const ExcludeSemantics(
+              child: Icon(
+                Icons.person_rounded,
+                size: 54,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            store.user.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.h2,
+          ),
+          const SizedBox(height: 2),
+          Text(store.user.email, style: AppText.caption),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs + 2,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.accentContainer,
+              borderRadius: AppRadius.xlAll,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.workspace_premium_rounded,
+                  size: 16,
+                  color: AppColors.accent,
+                ),
+                const SizedBox(width: AppSpacing.xs + 2),
+                Text(
+                  store.level,
+                  style: AppText.caption.copyWith(
+                    color: AppColors.warningText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            label: 'Edit Profil',
+            icon: Icons.edit_rounded,
+            variant: AppButtonVariant.secondary,
+            expanded: false,
+            onPressed: () => _comingSoon(context, 'Edit Profil'),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-  Widget _divider() => const Divider(height: 1, indent: 16, endIndent: 16);
+class _MenuItem {
+  const _MenuItem(this.icon, this.title);
+  final IconData icon;
+  final String title;
+}
+
+class _MenuGroup extends StatelessWidget {
+  const _MenuGroup({required this.title, required this.items});
+
+  final String title;
+  final List<_MenuItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.xs,
+            bottom: AppSpacing.sm,
+          ),
+          child: Text(
+            title,
+            style: AppText.label.copyWith(color: AppColors.textSecondary),
+          ),
+        ),
+        // Material (bukan Container berwarna) agar ripple ListTile terlihat.
+        Material(
+          color: AppColors.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.lgAll,
+            side: const BorderSide(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0)
+                  const Divider(
+                    height: 1,
+                    indent: 72,
+                    endIndent: AppSpacing.lg,
+                  ),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  minVerticalPadding: AppSpacing.sm,
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      items[i].icon,
+                      size: 20,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  title: Text(items[i].title, style: AppText.label),
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                  onTap: () => _comingSoon(context, items[i].title),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

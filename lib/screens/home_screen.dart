@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../theme.dart';
+
 import '../state/state.dart';
+import '../theme.dart';
 import '../widgets/activity_card.dart';
+import '../widgets/app_icons.dart';
+import '../widgets/content_width.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/filter_chips.dart';
+import '../widgets/points_card.dart';
+import '../widgets/section_header.dart';
+import '../widgets/stat_tile.dart';
 import 'upload_activity_screen.dart';
 import 'activity_history_screen.dart';
 import 'reward_screen.dart';
@@ -20,269 +27,441 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _idx = 0;
 
-  late final List<Widget> _pages = [
-    _HomeContent(onSeeAll: () => setState(() => _idx = 1)),
-    const ActivityHistoryScreen(),
-    const RewardScreen(),
-    const ArticleScreen(),
-    const ProfileScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    // IndexedStack menjaga state tampilan (filter/scroll) saat pindah tab.
+    final pages = [
+      _HomeContent(onSeeAll: () => setState(() => _idx = 1)),
+      const ActivityHistoryScreen(),
+      const RewardScreen(),
+      const ArticleScreen(),
+      const ProfileScreen(),
+    ];
+
     return Scaffold(
-      body: _pages[_idx],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _idx,
-        onTap: (i) => setState(() => _idx = i),
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.textGrey,
-        type: BottomNavigationBarType.fixed,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.history), label: 'Aktivitas'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.card_giftcard), label: 'Reward'),
-          BottomNavigationBarItem(icon: Icon(Icons.article), label: 'Artikel'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
-        ],
+      body: IndexedStack(index: _idx, children: pages),
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          height: 72,
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: const Color(0x331B1F1B),
+          elevation: 8,
+          indicatorColor: AppColors.primaryContainer,
+          labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((s) {
+            final sel = s.contains(WidgetState.selected);
+            return AppText.caption.copyWith(
+              color: sel ? AppColors.primaryDark : AppColors.textSecondary,
+              fontWeight: sel ? FontWeight.w600 : FontWeight.w400,
+            );
+          }),
+          iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((s) {
+            final sel = s.contains(WidgetState.selected);
+            return IconThemeData(
+              size: 24,
+              color: sel ? AppColors.primaryDark : AppColors.textSecondary,
+            );
+          }),
+        ),
+        // Label nav dibatasi maks. 1.1x agar 5 tab tetap muat di 360dp.
+        child: MediaQuery(
+          data: mq.copyWith(
+            textScaler: mq.textScaler.clamp(maxScaleFactor: 1.1),
+          ),
+          child: NavigationBar(
+            selectedIndex: _idx,
+            onDestinationSelected: (i) => setState(() => _idx = i),
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined),
+                selectedIcon: Icon(Icons.receipt_long_rounded),
+                label: 'Aktivitas',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.card_giftcard_outlined),
+                selectedIcon: Icon(Icons.card_giftcard_rounded),
+                label: 'Reward',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.article_outlined),
+                selectedIcon: Icon(Icons.article_rounded),
+                label: 'Artikel',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.person_outline_rounded),
+                selectedIcon: Icon(Icons.person_rounded),
+                label: 'Profil',
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _HomeContent extends StatelessWidget {
+class _HomeContent extends StatefulWidget {
   const _HomeContent({required this.onSeeAll});
 
   final VoidCallback onSeeAll;
 
   @override
+  State<_HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<_HomeContent> {
+  static const _categories = [
+    'Plastik',
+    'Organik',
+    'Kertas',
+    'Elektronik',
+    'Logam',
+  ];
+
+  // -1 = belum ada kategori dipilih.
+  int _category = -1;
+
+  @override
   Widget build(BuildContext context) {
+    const pad = EdgeInsets.symmetric(horizontal: AppSpacing.lg);
     final store = context.watch<AppStore>();
+
+    final selectedCategory = _category == -1 ? null : _categories[_category];
+    final activities = selectedCategory == null
+        ? store.recentActivities(3)
+        : store.activities
+            .where((a) => a.category == selectedCategory)
+            .take(3)
+            .toList();
+
+    final weight = store.totalWeightKg;
+    final weightLabel = weight == weight.roundToDouble()
+        ? '${weight.round()}'
+        : weight.toStringAsFixed(1);
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const CircleAvatar(
-                  radius: 24,
-                  backgroundColor: AppColors.primaryLight,
-                  child: Text('ðŸ‘¤', style: TextStyle(fontSize: 24)),
+        child: ContentWidth(
+          maxWidth: 720,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: AppSpacing.md),
+              Padding(padding: pad, child: _header(store)),
+              const SizedBox(height: 20),
+              Padding(
+                padding: pad,
+                child: Text(
+                  'Bumi lebih baik dimulai dari',
+                  style: AppText.body.copyWith(color: AppColors.textSecondary),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Halo,',
-                          style: GoogleFonts.poppins(
-                              color: AppColors.textGrey, fontSize: 12)),
-                      Text(store.user.name,
-                          style: GoogleFonts.poppins(
-                              fontWeight: FontWeight.w600, fontSize: 16)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () {},
-                  icon: const Icon(Icons.notifications_none),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.primary, AppColors.primaryLight],
-                ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Total Poin Kamu',
-                          style: GoogleFonts.poppins(
-                              color: Colors.white70, fontSize: 13)),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(store.level,
-                            style: GoogleFonts.poppins(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('${store.points}',
-                          style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold)),
-                      const SizedBox(width: 6),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text('poin',
-                            style: GoogleFonts.poppins(
-                                color: Colors.white70, fontSize: 14)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const UploadActivityScreen()),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppColors.primary,
-                      ),
-                      icon: const Icon(Icons.camera_alt),
-                      label: const Text('Upload Aktivitas'),
+              Padding(
+                padding: pad,
+                child: Text(
+                  'kebiasaan kecil hari ini.',
+                  style: AppText.h1.copyWith(fontSize: 21, height: 1.25),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Padding(
+                padding: pad,
+                child: PointsCard(
+                  points: store.points,
+                  level: store.level,
+                  onUpload: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const UploadActivityScreen(),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                    child: _statCard('Aktivitas', '${store.totalActivities}',
-                        Icons.check_circle, AppColors.success)),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: _statCard(
-                        'Sampah (kg)',
-                        _weightLabel(store.totalWeightKg),
-                        Icons.scale,
-                        AppColors.accent)),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Text('Kategori Sampah',
-                style: GoogleFonts.poppins(
-                    fontWeight: FontWeight.w600, fontSize: 16)),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 90,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  _catChip('â™»ï¸', 'Plastik', AppColors.primaryLight),
-                  _catChip('ðŸƒ', 'Organik', AppColors.success),
-                  _catChip('ðŸ“¦', 'Kertas', AppColors.accent),
-                  _catChip('ðŸ”Œ', 'Elektronik', Colors.blueGrey),
-                  _catChip('ðŸ¥«', 'Logam', Colors.grey),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Aktivitas Terbaru',
-                    style: GoogleFonts.poppins(
-                        fontWeight: FontWeight.w600, fontSize: 16)),
-                TextButton(
-                  onPressed: onSeeAll,
-                  child: Text('Lihat Semua',
-                      style: GoogleFonts.poppins(color: AppColors.primary)),
                 ),
-              ],
-            ),
-            ...store
-                .recentActivities()
-                .map((a) => ActivityCard(activity: a.toJson())),
-          ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Padding(
+                padding: pad,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: StatTile(
+                          label: 'Aktivitas',
+                          value: '${store.totalActivities}',
+                          icon: Icons.task_alt_rounded,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: StatTile(
+                          label: 'Sampah (kg)',
+                          value: weightLabel,
+                          icon: Icons.scale_rounded,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Padding(
+                padding: pad,
+                child: Text(
+                  'Mulai dari hal kecil',
+                  style: AppText.caption.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .6,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              const Padding(
+                padding: pad,
+                child: SectionHeader(title: 'Pilah sampahmu'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              FilterChipRow(
+                labels: _categories,
+                icons: [for (final c in _categories) AppIcons.category(c)],
+                selectedIndex: _category,
+                onSelected: (i) =>
+                    setState(() => _category = _category == i ? -1 : i),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Padding(
+                padding: pad,
+                child: SectionHeader(
+                  title: 'Aksi terbarumu',
+                  actionLabel: 'Lihat Semua',
+                  onAction: widget.onSeeAll,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Padding(
+                padding: pad,
+                child: activities.isEmpty
+                    ? EmptyState(
+                        icon: Icons.eco_rounded,
+                        title: selectedCategory == null
+                            ? 'Belum ada aktivitas'
+                            : 'Belum ada aktivitas $selectedCategory',
+                        description: selectedCategory == null
+                            ? 'Upload aktivitas pertamamu untuk mulai mengumpulkan poin.'
+                            : 'Coba pilih kategori lain atau upload aktivitas baru.',
+                        actionLabel: 'Upload Aktivitas',
+                        onAction: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const UploadActivityScreen(),
+                          ),
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          for (final a in activities)
+                            ActivityCard(activity: a.toJson()),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  String _weightLabel(double weight) {
-    return weight % 1 == 0 ? '${weight.toInt()}' : weight.toStringAsFixed(1);
-  }
-
-  Widget _statCard(String title, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
+  Widget _header(AppStore store) {
+    return Row(
+      children: [
+        Container(
+          width: 50,
+          height: 50,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFD9EEDB), Color(0xFFB9DCC2)],
             ),
-            child: Icon(icon, color: color, size: 22),
+            borderRadius: BorderRadius.circular(18),
           ),
-          const SizedBox(width: 12),
-          Column(
+          child: const ExcludeSemantics(
+            child: Icon(
+              Icons.person_rounded,
+              size: 27,
+              color: AppColors.primaryDark,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: GoogleFonts.poppins(
-                      fontSize: 11, color: AppColors.textGrey)),
-              Text(value,
-                  style: GoogleFonts.poppins(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                'SELAMAT DATANG KEMBALI',
+                style: AppText.caption.copyWith(
+                  fontSize: 9,
+                  letterSpacing: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+              Text(
+                store.user.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.h3.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
-        ],
-      ),
+        ),
+        IconButton(
+          tooltip: 'Notifikasi',
+          onPressed: () => _showNotifications(store),
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            minimumSize: const Size(48, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(17),
+            ),
+          ),
+          icon: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const Icon(
+                Icons.notifications_none_rounded,
+                size: 26,
+                color: AppColors.textPrimary,
+              ),
+              if (store.pendingCount > 0)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: AppColors.danger,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.surface, width: 2),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _catChip(String emoji, String label, Color color) {
-    return Container(
-      width: 80,
-      margin: const EdgeInsets.only(right: 10),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+  void _showNotifications(AppStore store) {
+    final availableRewards = store.rewards.where((r) => r.isAvailable).length;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ContentWidth(
+          maxWidth: 480,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Notifikasi', style: AppText.h2),
+                const SizedBox(height: AppSpacing.md),
+                if (store.pendingCount == 0 && availableRewards == 0)
+                  const EmptyState(
+                    icon: Icons.notifications_off_rounded,
+                    title: 'Belum ada notifikasi',
+                    description: 'Update aktivitas dan reward akan muncul di sini.',
+                  )
+                else ...[
+                  if (store.pendingCount > 0)
+                    _NotifTile(
+                      icon: Icons.schedule_rounded,
+                      title: 'Aktivitas menunggu verifikasi',
+                      subtitle:
+                          '${store.pendingCount} aktivitas sedang ditinjau (1x24 jam).',
+                    ),
+                  if (availableRewards > 0)
+                    _NotifTile(
+                      icon: Icons.card_giftcard_rounded,
+                      title: 'Reward tersedia',
+                      subtitle:
+                          '$availableRewards reward bisa ditukar dengan poinmu.',
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    );
+  }
+}
+
+class _NotifTile extends StatelessWidget {
+  const _NotifTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 26)),
-          const SizedBox(height: 6),
-          Text(label,
-              style: GoogleFonts.poppins(
-                  fontSize: 11, fontWeight: FontWeight.w500)),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: AppColors.primaryContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 20, color: AppColors.primaryDark),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppText.label),
+                const SizedBox(height: 2),
+                Text(subtitle, style: AppText.caption),
+              ],
+            ),
+          ),
         ],
       ),
     );

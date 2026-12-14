@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+
 import '../theme.dart';
+import '../utils/validators.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_text_field.dart';
+import '../widgets/content_width.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -14,110 +18,187 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
 
+  bool _obscure = true;
+  bool _isLoading = false;
+  String? _emailError;
+  String? _passError;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _pass.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isLoading) return;
+
+    final emailError = Validators.email(_email.text);
+    final passError = Validators.password(_pass.text);
+    setState(() {
+      _emailError = emailError;
+      _passError = passError;
+    });
+    if (emailError != null || passError != null) return;
+
+    setState(() => _isLoading = true);
+    // TODO(api): panggil endpoint login; delay ini hanya simulasi loading.
+    await Future.delayed(const Duration(milliseconds: 600));
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+    );
+  }
+
+  void _comingSoon(String feature) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$feature segera hadir.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 40),
-              const Center(
-                child: Text('🌱', style: TextStyle(fontSize: 64)),
-              ),
-              const SizedBox(height: 16),
-              Center(
-                child: Text(
-                  'Selamat Datang!',
-                  style: GoogleFonts.poppins(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textDark,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: ContentWidth(
+            maxWidth: 440,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpacing.lg),
+                Container(
+                  height: 174,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF2E8755), Color(0xFF174A35)],
+                    ),
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(right: -30, top: -55, child: Container(width: 170, height: 170, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), shape: BoxShape.circle))),
+                      Positioned(right: 25, bottom: -38, child: Icon(Icons.eco_rounded, size: 150, color: Colors.white.withValues(alpha: .10))),
+                      Padding(
+                        padding: const EdgeInsets.all(22),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Container(width: 43, height: 43, decoration: BoxDecoration(color: const Color(0xFFD5F05B), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.spa_rounded, color: Color(0xFF174A35), size: 25)),
+                          const SizedBox(height: 14),
+                          Text('GO GREEN', style: AppText.h1.copyWith(color: Colors.white, letterSpacing: 2.2, fontSize: 23)),
+                          const SizedBox(height: 3),
+                          Text('Small actions, greener future.', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
+                        ]),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  'Masuk untuk mulai peduli lingkungan',
-                  style: GoogleFonts.poppins(color: AppColors.textGrey),
+                const SizedBox(height: AppSpacing.xl),
+                Text('Selamat Datang!', textAlign: TextAlign.left, style: AppText.h1.copyWith(fontSize: 25)),
+                const SizedBox(height: AppSpacing.xs),
+                Text('Masuk dan lanjutkan langkah kecilmu untuk bumi.', textAlign: TextAlign.left, style: AppText.body.copyWith(color: AppColors.textSecondary)),
+                const SizedBox(height: AppSpacing.xxl),
+                AppTextField(
+                  label: 'Email',
+                  hint: 'email@example.com',
+                  controller: _email,
+                  prefixIcon: Icons.email_outlined,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  errorText: _emailError,
+                  onChanged: (value) {
+                    if (_emailError == null) return;
+                    setState(() => _emailError = Validators.email(value));
+                  },
                 ),
-              ),
-              const SizedBox(height: 40),
-              _label('Email'),
-              TextField(
-                controller: _email,
-                decoration:
-                    _inputDeco('email@example.com', Icons.email_outlined),
-              ),
-              const SizedBox(height: 16),
-              _label('Password'),
-              TextField(
-                controller: _pass,
-                obscureText: true,
-                decoration: _inputDeco('••••••••', Icons.lock_outline),
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'Lupa Password?',
-                  style: GoogleFonts.poppins(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const HomeScreen()),
-                  ),
-                  child: const Text('Masuk'),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('Belum punya akun? ',
-                      style: GoogleFonts.poppins(color: AppColors.textGrey)),
-                  Text(
-                    'Daftar',
-                    style: GoogleFonts.poppins(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
+                const SizedBox(height: AppSpacing.lg),
+                AppTextField(
+                  label: 'Password',
+                  hint: 'Masukkan password',
+                  controller: _pass,
+                  prefixIcon: Icons.lock_outline_rounded,
+                  obscure: _obscure,
+                  textInputAction: TextInputAction.done,
+                  errorText: _passError,
+                  onChanged: (value) {
+                    if (_passError == null) return;
+                    setState(() => _passError = Validators.password(value));
+                  },
+                  onSubmitted: (_) {
+                    if (!_isLoading) _submit();
+                  },
+                  suffix: IconButton(
+                    tooltip: _obscure
+                        ? 'Tampilkan password'
+                        : 'Sembunyikan password',
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(
+                      _obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 40),
-            ],
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => _comingSoon('Lupa Password'),
+                    child: const Text('Lupa Password?'),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  child: AppButton(
+                    label: 'Masuk',
+                    isLoading: _isLoading,
+                    onPressed: _submit,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                Row(
+                  children: [
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      child: Text('atau', style: AppText.caption),
+                    ),
+                    const Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Belum punya akun?',
+                      style: AppText.body.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _comingSoon('Pendaftaran'),
+                      child: const Text('Daftar'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xl),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-
-  Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child:
-            Text(text, style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-      );
-
-  InputDecoration _inputDeco(String hint, IconData icon) => InputDecoration(
-        hintText: hint,
-        prefixIcon: Icon(icon),
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-      );
 }
