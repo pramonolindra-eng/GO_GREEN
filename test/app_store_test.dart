@@ -100,6 +100,140 @@ void main() {
     });
   });
 
+  group('AppStore redeem', () {
+    test('berhasil memotong poin dan stok', () {
+      final store = AppStore.seeded();
+      final reward = store.rewards.firstWhere((r) => r.points == 500);
+      final pointsBefore = store.points;
+      final stockBefore = reward.stock;
+      var notifications = 0;
+      store.addListener(() => notifications++);
+
+      final result = store.redeem(reward);
+
+      expect(result.isSuccess, isTrue);
+      expect(result.pointsLeft, pointsBefore - 500);
+      expect(store.points, pointsBefore - 500);
+      expect(
+        store.rewards.firstWhere((r) => r.id == reward.id).stock,
+        stockBefore - 1,
+      );
+      expect(store.redemptions, hasLength(1));
+      expect(store.redemptions.first.reward.id, reward.id);
+      expect(store.redemptions.first.pointsSpent, 500);
+      expect(notifications, 1);
+    });
+
+    test('gagal bila poin kurang dan state tidak berubah', () {
+      final store = AppStore(
+        user: const User(
+          id: '1',
+          name: 'Test',
+          email: 'test@example.com',
+          points: 100,
+          level: 'Pemula',
+        ),
+        rewards: [
+          const Reward(
+            id: '1',
+            title: 'Tumbler Eco',
+            points: 800,
+            stock: 5,
+            description: 'Tumbler',
+            image: '🥤',
+          ),
+        ],
+        activities: const [],
+        articles: const [],
+      );
+
+      final result = store.redeem(store.rewards.first);
+
+      expect(result.status, RedeemStatus.insufficientPoints);
+      expect(store.points, 100);
+      expect(store.rewards.first.stock, 5);
+      expect(store.redemptions, isEmpty);
+    });
+
+    test('gagal bila stok habis', () {
+      final store = AppStore(
+        user: const User(
+          id: '1',
+          name: 'Test',
+          email: 'test@example.com',
+          points: 5000,
+          level: 'Eco Warrior',
+        ),
+        rewards: [
+          const Reward(
+            id: '1',
+            title: 'Habis',
+            points: 100,
+            stock: 0,
+            description: '-',
+            image: '🎁',
+          ),
+        ],
+        activities: const [],
+        articles: const [],
+      );
+
+      final result = store.redeem(store.rewards.first);
+
+      expect(result.status, RedeemStatus.outOfStock);
+      expect(store.points, 5000);
+    });
+
+    test('reward tidak ditemukan', () {
+      final store = AppStore.seeded();
+      final result = store.redeem(
+        const Reward(
+          id: 'tidak-ada',
+          title: 'Ghost',
+          points: 10,
+          stock: 1,
+          description: '-',
+          image: '👻',
+        ),
+      );
+
+      expect(result.status, RedeemStatus.notFound);
+      expect(store.points, 1250);
+    });
+
+    test('penukaran berulang gagal setelah poin tidak cukup', () {
+      final store = AppStore(
+        user: const User(
+          id: '1',
+          name: 'Test',
+          email: 'test@example.com',
+          points: 600,
+          level: 'Penjaga Bumi',
+        ),
+        rewards: [
+          const Reward(
+            id: '1',
+            title: 'Voucher',
+            points: 500,
+            stock: 10,
+            description: '-',
+            image: '🎁',
+          ),
+        ],
+        activities: const [],
+        articles: const [],
+      );
+
+      expect(store.redeem(store.rewards.first).isSuccess, isTrue);
+      expect(store.points, 100);
+
+      final second = store.redeem(store.rewards.first);
+      expect(second.status, RedeemStatus.insufficientPoints);
+      expect(store.points, 100);
+      expect(store.rewards.first.stock, 9);
+    });
+  });
+
   group('levelFor', () {
     test('batas level sesuai aturan', () {
       expect(AppStore.levelFor(0), 'Pemula');

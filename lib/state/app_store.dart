@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/categories.dart';
 import '../data/seed_data.dart';
 import '../models/models.dart';
+import 'redeem_result.dart';
 
 /// Store pusat aplikasi (in-memory) untuk data pengguna, aktivitas, reward,
 /// dan artikel.
@@ -28,6 +29,7 @@ class AppStore extends ChangeNotifier {
   final List<Activity> _activities;
   final List<Reward> _rewards;
   final List<Article> _articles;
+  final List<Redemption> _redemptions = [];
 
   // ---------------------------------------------------------------- getters
 
@@ -42,11 +44,13 @@ class AppStore extends ChangeNotifier {
 
   List<Article> get articles => List.unmodifiable(_articles);
 
+  /// Riwayat penukaran reward, terbaru lebih dulu.
+  List<Redemption> get redemptions => List.unmodifiable(_redemptions);
+
   int get totalActivities => _user.totalActivities;
   double get totalWeightKg => _user.totalWeightKg;
 
-  int get verifiedCount =>
-      _activities.where((a) => a.isVerified).length;
+  int get verifiedCount => _activities.where((a) => a.isVerified).length;
   int get pendingCount => _activities.where((a) => a.isPending).length;
   int get rejectedCount => _activities.where((a) => a.isRejected).length;
 
@@ -159,6 +163,64 @@ class AppStore extends ChangeNotifier {
     return true;
   }
 
+  /// Menukar [reward] dengan poin pengguna.
+  ///
+  /// Aman dipanggil berulang: poin dan stok dicek langsung dari state
+  /// terbaru, sehingga penukaran kedua akan gagal bila poin/stok habis.
+  RedeemResult redeem(Reward reward) {
+    final index = _rewards.indexWhere((r) => r.id == reward.id);
+    if (index == -1) {
+      return RedeemResult(
+        status: RedeemStatus.notFound,
+        pointsLeft: _user.points,
+        rewardTitle: reward.title,
+      );
+    }
+
+    final current = _rewards[index];
+
+    if (!current.isAvailable) {
+      return RedeemResult(
+        status: RedeemStatus.outOfStock,
+        pointsLeft: _user.points,
+        rewardTitle: current.title,
+      );
+    }
+
+    if (_user.points < current.points) {
+      return RedeemResult(
+        status: RedeemStatus.insufficientPoints,
+        pointsLeft: _user.points,
+        rewardTitle: current.title,
+      );
+    }
+
+    _rewards[index] = current.copyWith(stock: current.stock - 1);
+    final newPoints = _user.points - current.points;
+    _user = _user.copyWith(
+      points: newPoints,
+      level: levelFor(newPoints),
+    );
+
+    _redemptions.insert(
+      0,
+      Redemption(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        reward: current,
+        pointsSpent: current.points,
+        createdAt: DateTime.now(),
+      ),
+    );
+
+    notifyListeners();
+
+    return RedeemResult(
+      status: RedeemStatus.success,
+      pointsLeft: newPoints,
+      rewardTitle: current.title,
+    );
+  }
+
   /// Level pengguna berdasarkan total poin.
   static String levelFor(int points) {
     if (points >= 1000) return 'Eco Warrior';
@@ -168,8 +230,18 @@ class AppStore extends ChangeNotifier {
 
   static String _formatDate(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     final day = date.day.toString().padLeft(2, '0');
     return '$day ${months[date.month - 1]} ${date.year}';
