@@ -15,11 +15,22 @@ class ActivityHistoryScreen extends StatefulWidget {
 
 class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
   ActivityStatus? _filter;
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AppStore>();
-    final activities = store.filterActivities(status: _filter);
+    final activities = store.filterActivities(
+      status: _filter,
+      query: _query,
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Riwayat Aktivitas')),
@@ -35,6 +46,35 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                 _tab(ActivityStatus.pending, 'Pending', store.pendingCount),
                 _tab(ActivityStatus.rejected, 'Ditolak', store.rejectedCount),
               ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            color: Colors.white,
+            child: TextField(
+              controller: _search,
+              onChanged: (value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                hintText: 'Cari kategori atau deskripsi...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: 'Hapus pencarian',
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+                filled: true,
+                fillColor: AppColors.background,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
             ),
           ),
           Expanded(
@@ -98,9 +138,11 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                 size: 56, color: AppColors.textGrey.withValues(alpha: 0.6)),
             const SizedBox(height: 12),
             Text(
-              _filter == null
-                  ? 'Belum ada aktivitas.'
-                  : 'Belum ada aktivitas ${_filter == ActivityStatus.verified ? 'terverifikasi' : _filter == ActivityStatus.pending ? 'yang menunggu' : 'yang ditolak'}.',
+              _query.isNotEmpty
+                  ? 'Tidak ada hasil untuk "$_query".'
+                  : _filter == null
+                      ? 'Belum ada aktivitas.'
+                      : 'Belum ada aktivitas ${_filter == ActivityStatus.verified ? 'terverifikasi' : _filter == ActivityStatus.pending ? 'yang menunggu' : 'yang ditolak'}.',
               textAlign: TextAlign.center,
               style:
                   GoogleFonts.poppins(fontSize: 14, color: AppColors.textGrey),

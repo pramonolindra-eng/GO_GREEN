@@ -174,11 +174,8 @@ class _HomeContent extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                    child: _statCard(
-                        'Aktivitas',
-                        '${store.totalActivities}',
-                        Icons.check_circle,
-                        AppColors.success)),
+                    child: _statCard('Aktivitas', '${store.totalActivities}',
+                        Icons.check_circle, AppColors.success)),
                 const SizedBox(width: 12),
                 Expanded(
                     child: _statCard(
