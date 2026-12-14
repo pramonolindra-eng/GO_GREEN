@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../state/state.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/content_width.dart';
 import '../widgets/stat_tile.dart';
 import 'login_screen.dart';
+
+void _comingSoon(BuildContext context, String feature) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('$feature segera hadir.')));
+}
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -62,12 +69,18 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final weight = store.totalWeightKg;
+    final weightLabel = weight == weight.roundToDouble()
+        ? '${weight.round()}'
+        : weight.toStringAsFixed(1);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Profil Saya')),
       body: SingleChildScrollView(
         child: Column(
           children: [
-            _header(),
+            _header(context, store),
             ContentWidth(
               maxWidth: 640,
               child: Padding(
@@ -82,7 +95,7 @@ class ProfileScreen extends StatelessWidget {
                           Expanded(
                             child: StatTile(
                               label: 'Poin',
-                              value: AppFormat.number(DummyData.userPoints),
+                              value: AppFormat.number(store.points),
                               icon: Icons.stars_rounded,
                               color: AppColors.accent,
                             ),
@@ -91,7 +104,7 @@ class ProfileScreen extends StatelessWidget {
                           Expanded(
                             child: StatTile(
                               label: 'Aktivitas',
-                              value: '${DummyData.totalActivities}',
+                              value: '${store.totalActivities}',
                               icon: Icons.task_alt_rounded,
                               color: AppColors.primary,
                             ),
@@ -100,7 +113,7 @@ class ProfileScreen extends StatelessWidget {
                           Expanded(
                             child: StatTile(
                               label: 'Sampah (kg)',
-                              value: '${DummyData.totalWeightKg}',
+                              value: weightLabel,
                               icon: Icons.scale_rounded,
                               color: AppIcons.categoryColor('Plastik'),
                             ),
@@ -159,7 +172,7 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _header() {
+  Widget _header(BuildContext context, AppStore store) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -187,14 +200,14 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            DummyData.userName,
+            store.user.name,
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppText.h2,
           ),
           const SizedBox(height: 2),
-          Text(DummyData.userEmail, style: AppText.caption),
+          Text(store.user.email, style: AppText.caption),
           const SizedBox(height: AppSpacing.md),
           Container(
             padding: const EdgeInsets.symmetric(
@@ -215,7 +228,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSpacing.xs + 2),
                 Text(
-                  DummyData.userLevel,
+                  store.level,
                   style: AppText.caption.copyWith(
                     color: AppColors.warningText,
                     fontWeight: FontWeight.w600,
@@ -230,8 +243,7 @@ class ProfileScreen extends StatelessWidget {
             icon: Icons.edit_rounded,
             variant: AppButtonVariant.secondary,
             expanded: false,
-            // TODO(logic): buka halaman edit profil.
-            onPressed: () {},
+            onPressed: () => _comingSoon(context, 'Edit Profil'),
           ),
         ],
       ),
@@ -306,8 +318,7 @@ class _MenuGroup extends StatelessWidget {
                     Icons.chevron_right_rounded,
                     color: AppColors.textSecondary,
                   ),
-                  // TODO(logic): navigasi ke halaman "${items[i].title}".
-                  onTap: () {},
+                  onTap: () => _comingSoon(context, items[i].title),
                 ),
               ],
             ],

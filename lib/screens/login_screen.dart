@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../utils/validators.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/content_width.dart';
@@ -30,24 +31,31 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    // Validasi visual sederhana (hanya cek kosong).
-    // TODO(logic): ganti dengan validasi format email + autentikasi sungguhan.
-    final emailEmpty = _email.text.trim().isEmpty;
-    final passEmpty = _pass.text.isEmpty;
+    if (_isLoading) return;
+
+    final emailError = Validators.email(_email.text);
+    final passError = Validators.password(_pass.text);
     setState(() {
-      _emailError = emailEmpty ? 'Email wajib diisi' : null;
-      _passError = passEmpty ? 'Password wajib diisi' : null;
+      _emailError = emailError;
+      _passError = passError;
     });
-    if (emailEmpty || passEmpty) return;
+    if (emailError != null || passError != null) return;
 
     setState(() => _isLoading = true);
-    // TODO(logic): panggil API login; delay ini hanya simulasi state loading.
+    // TODO(api): panggil endpoint login; delay ini hanya simulasi loading.
     await Future.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
+    setState(() => _isLoading = false);
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const HomeScreen()),
     );
+  }
+
+  void _comingSoon(String feature) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$feature segera hadir.')));
   }
 
   @override
@@ -105,10 +113,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   errorText: _emailError,
-                  onChanged: (_) {
-                    if (_emailError != null) {
-                      setState(() => _emailError = null);
-                    }
+                  onChanged: (value) {
+                    if (_emailError == null) return;
+                    setState(() => _emailError = Validators.email(value));
                   },
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -120,10 +127,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   obscure: _obscure,
                   textInputAction: TextInputAction.done,
                   errorText: _passError,
-                  onChanged: (_) {
-                    if (_passError != null) {
-                      setState(() => _passError = null);
-                    }
+                  onChanged: (value) {
+                    if (_passError == null) return;
+                    setState(() => _passError = Validators.password(value));
                   },
                   onSubmitted: (_) {
                     if (!_isLoading) _submit();
@@ -144,8 +150,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    // TODO(logic): alur lupa password.
-                    onPressed: () {},
+                    onPressed: () => _comingSoon('Lupa Password'),
                     child: const Text('Lupa Password?'),
                   ),
                 ),
@@ -183,8 +188,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     TextButton(
-                      // TODO(logic): halaman pendaftaran.
-                      onPressed: () {},
+                      onPressed: () => _comingSoon('Pendaftaran'),
                       child: const Text('Daftar'),
                     ),
                   ],
