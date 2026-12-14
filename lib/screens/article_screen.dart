@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../state/state.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
 import '../widgets/article_card.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
@@ -27,20 +28,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
     super.dispose();
   }
 
-  // Penyaringan murni tampilan di atas DummyData.
-  // TODO(logic): ganti dengan pencarian/filter sungguhan dari sumber data.
-  List<Map<String, dynamic>> get _items {
-    final q = _search.text.trim().toLowerCase();
-    return DummyData.articles.where((a) {
-      final catOk = _category == 0 || a['category'] == _categories[_category];
-      final qOk = q.isEmpty || (a['title'] as String).toLowerCase().contains(q);
-      return catOk && qOk;
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final items = _items;
+    final store = context.watch<AppStore>();
+    final items = store.searchArticles(
+      _search.text,
+      category: _categories[_category],
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Artikel Go Green')),
@@ -77,7 +71,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               Icons.close_rounded,
                               color: AppColors.textSecondary,
                             ),
-                            onPressed: () => setState(_search.clear),
+                            onPressed: () {
+                              _search.clear();
+                              setState(() {});
+                            },
                           ),
                   ),
                 ),
@@ -91,12 +88,16 @@ class _ArticleScreenState extends State<ArticleScreen> {
             const SizedBox(height: AppSpacing.sm),
             Expanded(
               child: items.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.search_off_rounded,
                       title: 'Artikel tidak ditemukan',
-                      description: 'Coba kata kunci lain atau pilih kategori yang berbeda.',
+                      description: _search.text.trim().isEmpty
+                          ? 'Belum ada artikel untuk kategori ini.'
+                          : 'Coba kata kunci lain atau pilih kategori yang berbeda.',
                     )
                   : ListView.separated(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       itemCount: items.length,
                       separatorBuilder: (_, __) =>
@@ -104,11 +105,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       itemBuilder: (_, i) {
                         final a = items[i];
                         return ArticleCard(
-                          article: a,
+                          article: a.toJson(),
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => ArticleDetailScreen(article: a),
+                              builder: (_) =>
+                                  ArticleDetailScreen(article: a.toJson()),
                             ),
                           ),
                         );

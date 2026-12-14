@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../state/state.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/article_card.dart';
 import '../widgets/content_width.dart';
@@ -25,9 +26,12 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final paragraphs = (article['content'] as String).split('\n\n');
-    final others = DummyData.articles
-        .where((a) => a['id'] != article['id'])
+    final store = context.watch<AppStore>();
+    final currentId = '${article['id']}';
+    final others = store.articles
+        .where((a) => a.id != currentId)
         .take(2)
+        .map((a) => a.toJson())
         .toList();
 
     return Scaffold(
