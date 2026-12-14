@@ -1,17 +1,56 @@
-# go_green
+# Go Green
 
-A new Flutter project.
+Aplikasi mobile Flutter untuk mendorong kebiasaan ramah lingkungan melalui pencatatan aktivitas pemilahan sampah, sistem poin, penukaran reward, dan artikel edukasi.
 
-## Getting Started
+## Fitur Utama
 
-This project is a starting point for a Flutter application.
+- **Autentikasi & Sesi**: Splash check sesi otomatis, Login, Daftar akun, Lupa Password, dan Reset Password dengan persistensi lokal (`shared_preferences`).
+- **Beranda (Home)**: Kartu poin dan level (`Pemula`, `Penjaga Bumi`, `Eco Warrior`), statistik aktivitas & berat sampah, filter kategori, aksi terbaru, serta ringkasan notifikasi.
+- **Upload Aktivitas**: Ambil foto dari kamera/galeri (`image_picker`), pilih kategori sampah, isi perkiraan berat (kg) & deskripsi tervalidasi, dan pantau status verifikasi.
+- **Riwayat & Detail Aktivitas**: Ringkasan status (`Terverifikasi`, `Menunggu`, `Ditolak`), pencarian, filter tab status, dan detail aktivitas (termasuk foto bukti dan alasan penolakan).
+- **Reward & Riwayat Penukaran**: Filter reward (`Semua`, `Terjangkau`, `Termurah`), guard stok & poin saat redeem, serta riwayat voucher lengkap dengan kode yang bisa disalin.
+- **Artikel Edukasi**: Pencarian & filter kategori (`Semua`, `Panduan`, `Tips`, `Edukasi`, `Tersimpan`), bookmark tersimpan lokal/API, dan bagikan ringkasan artikel.
+- **Profil & Notifikasi**: Edit profil, ganti password, daftar notifikasi dengan status baca, bantuan, tentang aplikasi, dan konfirmasi logout.
 
-A few resources to get you started if this is your first Flutter project:
+## Teknologi
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- **Flutter / Dart** (`>=3.0.0 <4.0.0`)
+- **State Management**: `provider` (`AppStore` berbasis `ChangeNotifier`)
+- **HTTP Client**: `http` (`ApiClient`, `GoGreenApi`, `ApiException`)
+- **Persistensi Lokal**: `shared_preferences` (`SessionStorage`)
+- **Media & UI**: `image_picker`, `google_fonts`
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Cara Menjalankan
+
+### 1. Mode Demo / Offline (Default)
+
+Tanpa server backend, aplikasi otomatis memakai `SeedData` dan menyimpan sesi, profil, serta bookmark secara lokal:
+
+```bash
+flutter pub get
+flutter run
+```
+
+### 2. Mode Live API (Laravel Backend)
+
+Kontrak API dan skema database tersedia di:
+- [docs/backend/README.md](docs/backend/README.md)
+- [docs/backend/api-contract.md](docs/backend/api-contract.md)
+- [docs/backend/schema.md](docs/backend/schema.md)
+
+Jalankan aplikasi dengan flag `USE_LIVE_API`:
+
+```bash
+# Menggunakan default host per platform (Android emulator: 10.0.2.2:8000/api, Desktop/iOS: 127.0.0.1:8000/api)
+flutter run --dart-define=USE_LIVE_API=true
+
+# Atau tentukan base URL custom (misalnya HP fisik dalam 1 WiFi)
+flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000/api
+```
+
+## Pengujian & Analisis
+
+```bash
+flutter analyze
+flutter test
+```
