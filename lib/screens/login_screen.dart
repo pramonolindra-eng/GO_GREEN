@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../core/api/api.dart';
+import '../state/state.dart';
 import '../theme.dart';
 import '../utils/validators.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/content_width.dart';
+import 'forgot_password_screen.dart';
 import 'home_screen.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -42,20 +47,41 @@ class _LoginScreenState extends State<LoginScreen> {
     if (emailError != null || passError != null) return;
 
     setState(() => _isLoading = true);
-    // TODO(api): panggil endpoint login; delay ini hanya simulasi loading.
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
-    );
+    try {
+      await context.read<AppStore>().login(
+            email: _email.text,
+            password: _pass.text,
+          );
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _emailError = e.firstFieldError('email') ?? _emailError;
+        _passError = e.firstFieldError('password') ?? _passError;
+      });
+      _showError(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _showError('Gagal masuk. Silakan coba lagi.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
-  void _comingSoon(String feature) {
+  void _showError(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$feature segera hadir.')));
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.fixed,
+          backgroundColor: AppColors.dangerDark,
+          content: Text(message),
+        ),
+      );
   }
 
   @override
@@ -150,7 +176,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () => _comingSoon('Lupa Password'),
+                    onPressed: _isLoading
+                        ? null
+                        : () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ForgotPasswordScreen(
+                                  initialEmail: _email.text.trim(),
+                                ),
+                              ),
+                            ),
                     child: const Text('Lupa Password?'),
                   ),
                 ),
@@ -188,7 +223,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => _comingSoon('Pendaftaran'),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const RegisterScreen(),
+                                ),
+                              ),
                       child: const Text('Daftar'),
                     ),
                   ],

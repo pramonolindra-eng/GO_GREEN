@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// Status verifikasi sebuah aktivitas.
 enum ActivityStatus {
   verified('verified'),
@@ -48,6 +50,7 @@ class Activity {
     this.categoryId,
     this.createdAt,
     this.photoUrl,
+    this.localPhotoBytes,
     this.weightKg,
     this.rejectionReason,
   });
@@ -66,6 +69,7 @@ class Activity {
   /// Fallback emoji dari data/API (tampilan baru memakai ikon).
   final String icon;
   final String? photoUrl;
+  final Uint8List? localPhotoBytes;
   final double? weightKg;
   final String? rejectionReason;
 
@@ -119,6 +123,7 @@ class Activity {
     String? description,
     String? icon,
     String? photoUrl,
+    Uint8List? localPhotoBytes,
     double? weightKg,
     String? rejectionReason,
   }) {
@@ -133,6 +138,7 @@ class Activity {
       description: description ?? this.description,
       icon: icon ?? this.icon,
       photoUrl: photoUrl ?? this.photoUrl,
+      localPhotoBytes: localPhotoBytes ?? this.localPhotoBytes,
       weightKg: weightKg ?? this.weightKg,
       rejectionReason: rejectionReason ?? this.rejectionReason,
     );

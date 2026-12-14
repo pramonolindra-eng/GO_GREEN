@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../state/state.dart';
 import '../theme.dart';
+import 'home_screen.dart';
 import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -29,14 +32,23 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
     _controller.forward();
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-        );
-      }
-    });
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    final store = context.read<AppStore>();
+    final results = await Future.wait<dynamic>([
+      Future<void>.delayed(const Duration(seconds: 2)),
+      store.restoreSession(),
+    ]);
+    if (!mounted) return;
+    final hasSession = results[1] as bool;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => hasSession ? const HomeScreen() : const LoginScreen(),
+      ),
+    );
   }
 
   @override
