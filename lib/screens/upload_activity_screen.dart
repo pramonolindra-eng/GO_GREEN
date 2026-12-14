@@ -1,5 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../data/categories.dart';
 import '../theme.dart';
 
 class UploadActivityScreen extends StatefulWidget {
@@ -10,14 +15,119 @@ class UploadActivityScreen extends StatefulWidget {
 }
 
 class _UploadActivityScreenState extends State<UploadActivityScreen> {
-  String _category = 'Plastik';
+  final _picker = ImagePicker();
   final _desc = TextEditingController();
-  bool _hasPhoto = false;
 
-  final _categories = ['Plastik', 'Organik', 'Kertas', 'Elektronik', 'Logam'];
+  String _category = kActivityCategories.first.name;
+  Uint8List? _photoBytes;
+  String? _photoName;
+  bool _isPicking = false;
+
+  @override
+  void dispose() {
+    _desc.dispose();
+    super.dispose();
+  }
+
+  bool get _canUseCamera =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<void> _chooseSource() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.textGrey.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (_canUseCamera)
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text('Ambil dari kamera',
+                    style: GoogleFonts.poppins(fontSize: 14)),
+                onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+              ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text('Pilih dari galeri',
+                  style: GoogleFonts.poppins(fontSize: 14)),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+    await _pickPhoto(source);
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    setState(() => _isPicking = true);
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 80,
+      );
+
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+
+      setState(() {
+        _photoBytes = bytes;
+        _photoName = file.name;
+      });
+    } on PlatformException catch (error) {
+      _showMessage(
+        'Gagal mengambil foto: ${error.message ?? error.code}',
+        isError: true,
+      );
+    } catch (_) {
+      _showMessage('Foto tidak bisa dibuka. Coba lagi.', isError: true);
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
+    }
+  }
+
+  void _clearPhoto() {
+    setState(() {
+      _photoBytes = null;
+      _photoName = null;
+    });
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.danger : AppColors.success,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final selectedCategory = categoryByName(_category);
+    final hasPhoto = _photoBytes != null;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Upload Aktivitas')),
       body: SingleChildScrollView(
@@ -25,51 +135,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GestureDetector(
-              onTap: () => setState(() => _hasPhoto = true),
-              child: Container(
-                height: 220,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.primaryLight,
-                    width: 2,
-                  ),
-                ),
-                child: _hasPhoto
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('ðŸ“¸', style: TextStyle(fontSize: 72)),
-                          const SizedBox(height: 8),
-                          Text('Foto siap diupload',
-                              style: GoogleFonts.poppins(
-                                  color: AppColors.success,
-                                  fontWeight: FontWeight.w500)),
-                          TextButton(
-                            onPressed: () => setState(() => _hasPhoto = false),
-                            child: const Text('Ganti Foto'),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.camera_alt_outlined,
-                              size: 56, color: AppColors.primaryLight),
-                          const SizedBox(height: 12),
-                          Text('Tap untuk ambil foto',
-                              style: GoogleFonts.poppins(
-                                  color: AppColors.textGrey)),
-                          Text('Bukti kegiatan kamu',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 12, color: AppColors.textGrey)),
-                        ],
-                      ),
-              ),
-            ),
+            _photoArea(hasPhoto),
             const SizedBox(height: 24),
             Text('Kategori Sampah',
                 style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
@@ -77,10 +143,10 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: _categories.map((c) {
-                final selected = c == _category;
+              children: kActivityCategories.map((category) {
+                final selected = category.name == _category;
                 return GestureDetector(
-                  onTap: () => setState(() => _category = c),
+                  onTap: () => setState(() => _category = category.name),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 10),
@@ -94,7 +160,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                       ),
                     ),
                     child: Text(
-                      c,
+                      '${category.icon}  ${category.name}',
                       style: GoogleFonts.poppins(
                         color: selected ? Colors.white : AppColors.textDark,
                         fontWeight: FontWeight.w500,
@@ -112,6 +178,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
             TextField(
               controller: _desc,
               maxLines: 4,
+              maxLength: 200,
               decoration: InputDecoration(
                 hintText: 'Ceritakan kegiatanmu...',
                 filled: true,
@@ -122,7 +189,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -135,7 +202,9 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Aktivitas akan diverifikasi dalam 1x24 jam. Poin otomatis masuk setelah disetujui.',
+                      'Aktivitas akan diverifikasi dalam 1x24 jam. Poin otomatis '
+                      'masuk setelah disetujui. Estimasi poin: '
+                      '${selectedCategory.estimatedPoints} poin.',
                       style: GoogleFonts.poppins(fontSize: 12),
                     ),
                   ),
@@ -146,11 +215,11 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _hasPhoto
+                onPressed: hasPhoto
                     ? () {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Aktivitas terkirim! ðŸŒ±'),
+                            content: Text('Aktivitas terkirim! 🌱'),
                             backgroundColor: AppColors.success,
                           ),
                         );
@@ -162,6 +231,91 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _photoArea(bool hasPhoto) {
+    return InkWell(
+      onTap: hasPhoto || _isPicking ? null : _chooseSource,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 220,
+        width: double.infinity,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppColors.primaryLight,
+            width: 2,
+          ),
+        ),
+        child: _isPicking
+            ? const Center(child: CircularProgressIndicator())
+            : hasPhoto
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.memory(
+                        _photoBytes!,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          color: Colors.black.withValues(alpha: 0.45),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle,
+                                  color: Colors.white, size: 16),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _photoName ?? 'Foto siap diupload',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _chooseSource,
+                                child: const Text('Ganti'),
+                              ),
+                              IconButton(
+                                onPressed: _clearPhoto,
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.white),
+                                tooltip: 'Hapus foto',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.camera_alt_outlined,
+                          size: 56, color: AppColors.primaryLight),
+                      const SizedBox(height: 12),
+                      Text('Tap untuk ambil foto',
+                          style:
+                              GoogleFonts.poppins(color: AppColors.textGrey)),
+                      Text('Bukti kegiatan kamu',
+                          style: GoogleFonts.poppins(
+                              fontSize: 12, color: AppColors.textGrey)),
+                    ],
+                  ),
       ),
     );
   }
