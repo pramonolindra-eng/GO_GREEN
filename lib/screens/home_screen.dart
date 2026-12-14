@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
+import '../state/state.dart';
 import '../widgets/activity_card.dart';
 import 'upload_activity_screen.dart';
 import 'activity_history_screen.dart';
@@ -56,6 +57,8 @@ class _HomeContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -77,7 +80,7 @@ class _HomeContent extends StatelessWidget {
                       Text('Halo,',
                           style: GoogleFonts.poppins(
                               color: AppColors.textGrey, fontSize: 12)),
-                      Text(DummyData.userName,
+                      Text(store.user.name,
                           style: GoogleFonts.poppins(
                               fontWeight: FontWeight.w600, fontSize: 16)),
                     ],
@@ -121,7 +124,7 @@ class _HomeContent extends StatelessWidget {
                           color: Colors.white.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Text(DummyData.userLevel,
+                        child: Text(store.level,
                             style: GoogleFonts.poppins(
                                 color: Colors.white,
                                 fontSize: 11,
@@ -133,7 +136,7 @@ class _HomeContent extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text('${DummyData.userPoints}',
+                      Text('${store.points}',
                           style: GoogleFonts.poppins(
                               color: Colors.white,
                               fontSize: 36,
@@ -173,14 +176,14 @@ class _HomeContent extends StatelessWidget {
                 Expanded(
                     child: _statCard(
                         'Aktivitas',
-                        '${DummyData.totalActivities}',
+                        '${store.totalActivities}',
                         Icons.check_circle,
                         AppColors.success)),
                 const SizedBox(width: 12),
                 Expanded(
                     child: _statCard(
                         'Sampah (kg)',
-                        '${DummyData.totalWeightKg}',
+                        _weightLabel(store.totalWeightKg),
                         Icons.scale,
                         AppColors.accent)),
               ],
@@ -217,13 +220,17 @@ class _HomeContent extends StatelessWidget {
                 ),
               ],
             ),
-            ...DummyData.activities
-                .take(3)
-                .map((a) => ActivityCard(activity: a)),
+            ...store
+                .recentActivities()
+                .map((a) => ActivityCard(activity: a.toJson())),
           ],
         ),
       ),
     );
+  }
+
+  String _weightLabel(double weight) {
+    return weight % 1 == 0 ? '${weight.toInt()}' : weight.toStringAsFixed(1);
   }
 
   Widget _statCard(String title, String value, IconData icon, Color color) {
