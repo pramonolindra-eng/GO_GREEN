@@ -1,14 +1,14 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:provider/provider.dart';
 
-import '../data/categories.dart';
-import '../state/state.dart';
 import '../theme.dart';
-import '../utils/validators.dart';
+import '../data/dummy_data.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_icons.dart';
+import '../widgets/app_snackbar.dart';
+import '../widgets/app_text_field.dart';
+import '../widgets/content_width.dart';
+import '../widgets/filter_chips.dart';
+import '../widgets/sticky_action_bar.dart';
 
 class UploadActivityScreen extends StatefulWidget {
   const UploadActivityScreen({super.key});
@@ -18,15 +18,12 @@ class UploadActivityScreen extends StatefulWidget {
 }
 
 class _UploadActivityScreenState extends State<UploadActivityScreen> {
-  final _picker = ImagePicker();
+  String _category = 'Plastik';
   final _desc = TextEditingController();
+  bool _hasPhoto = false;
+  bool _isLoading = false;
 
-  String _category = kActivityCategories.first.name;
-  Uint8List? _photoBytes;
-  String? _photoName;
-  bool _isPicking = false;
-  bool _isSubmitting = false;
-  String? _descError;
+  final _categories = ['Plastik', 'Organik', 'Kertas', 'Elektronik', 'Logam'];
 
   @override
   void dispose() {
@@ -34,345 +31,285 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
     super.dispose();
   }
 
-  bool get _canUseCamera =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
-
-  Future<void> _chooseSource() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.textGrey.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (_canUseCamera)
-              ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: Text('Ambil dari kamera',
-                    style: GoogleFonts.poppins(fontSize: 14)),
-                onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
-              ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text('Pilih dari galeri',
-                  style: GoogleFonts.poppins(fontSize: 14)),
-              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-
-    if (source == null || !mounted) return;
-    await _pickPhoto(source);
-  }
-
-  Future<void> _pickPhoto(ImageSource source) async {
-    setState(() => _isPicking = true);
-    try {
-      final file = await _picker.pickImage(
-        source: source,
-        maxWidth: 1600,
-        imageQuality: 80,
-      );
-
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
-
-      setState(() {
-        _photoBytes = bytes;
-        _photoName = file.name;
-      });
-    } on PlatformException catch (error) {
-      _showMessage(
-        'Gagal mengambil foto: ${error.message ?? error.code}',
-        isError: true,
-      );
-    } catch (_) {
-      _showMessage('Foto tidak bisa dibuka. Coba lagi.', isError: true);
-    } finally {
-      if (mounted) setState(() => _isPicking = false);
+  /// Estimasi diambil dari poin aktivitas contoh di DummyData (bukan angka baru).
+  int? get _estimatedPoints {
+    for (final a in DummyData.activities) {
+      if (a['category'] == _category) return a['points'] as int;
     }
-  }
-
-  void _clearPhoto() {
-    setState(() {
-      _photoBytes = null;
-      _photoName = null;
-    });
+    return null;
   }
 
   Future<void> _submit() async {
-    if (_isSubmitting) return;
-
-    final error = Validators.activityDescription(_desc.text);
-    setState(() => _descError = error);
-    if (error != null) return;
-
-    setState(() => _isSubmitting = true);
-
-    // Simulasi proses unggah; nanti diganti pemanggilan API.
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    setState(() => _isLoading = true);
+    // TODO(logic): kirim aktivitas ke server; delay ini hanya simulasi loading.
+    await Future.delayed(const Duration(milliseconds: 700));
     if (!mounted) return;
-
-    context.read<AppStore>().addActivity(
-          category: _category,
-          description: _desc.text,
-          photoUrl: _photoName,
-        );
-
-    setState(() => _isSubmitting = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Aktivitas terkirim! 🌱'),
-        backgroundColor: AppColors.success,
-      ),
-    );
+    AppSnackBar.success(context, 'Aktivitas terkirim!');
     Navigator.pop(context);
-  }
-
-  void _showMessage(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? AppColors.danger : AppColors.success,
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final selectedCategory = categoryByName(_category);
-    final hasPhoto = _photoBytes != null;
-
-    return PopScope(
-      canPop: !_isSubmitting,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Upload Aktivitas')),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Tutup',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text('Upload Aktivitas'),
+      ),
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: ContentWidth(
+          maxWidth: 600,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _photoArea(hasPhoto),
-              const SizedBox(height: 24),
-              Text('Kategori Sampah',
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 10),
+              _photoArea(),
+              const SizedBox(height: AppSpacing.xl),
+              Text('Kategori Sampah', style: AppText.h3),
+              const SizedBox(height: AppSpacing.md),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: kActivityCategories.map((category) {
-                  final selected = category.name == _category;
-                  return GestureDetector(
-                    onTap: _isSubmitting
-                        ? null
-                        : () => setState(() => _category = category.name),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: selected ? AppColors.primary : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: selected
-                              ? AppColors.primary
-                              : AppColors.textGrey.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Text(
-                        '${category.icon}  ${category.name}',
-                        style: GoogleFonts.poppins(
-                          color: selected ? Colors.white : AppColors.textDark,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 13,
-                        ),
-                      ),
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final c in _categories)
+                    AppChoiceChip(
+                      label: c,
+                      icon: AppIcons.category(c),
+                      selected: c == _category,
+                      onSelected: () => setState(() => _category = c),
                     ),
-                  );
-                }).toList(),
+                ],
               ),
-              const SizedBox(height: 20),
-              Text('Deskripsi',
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              TextField(
+              const SizedBox(height: AppSpacing.xl),
+              AppTextField(
+                label: 'Deskripsi',
+                hint: 'Ceritakan kegiatanmu...',
                 controller: _desc,
-                enabled: !_isSubmitting,
                 maxLines: 4,
-                maxLength: Validators.activityDescriptionMax,
-                onChanged: (value) {
-                  if (_descError == null) return;
-                  setState(
-                    () => _descError = Validators.activityDescription(value),
-                  );
-                },
-                decoration: InputDecoration(
-                  hintText: 'Ceritakan kegiatanmu...',
-                  errorText: _descError,
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
+                maxLength: 200,
+                keyboardType: TextInputType.multiline,
               ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline, color: AppColors.accent),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Aktivitas akan diverifikasi dalam 1x24 jam. Poin otomatis '
-                        'masuk setelah disetujui. Estimasi poin: '
-                        '${selectedCategory.estimatedPoints} poin.',
-                        style: GoogleFonts.poppins(fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              if (!hasPhoto)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Tambahkan foto bukti dulu sebelum mengirim.',
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: AppColors.danger,
-                    ),
-                  ),
-                ),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: (hasPhoto && !_isSubmitting) ? _submit : null,
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Kirim Aktivitas'),
-                ),
-              ),
+              const SizedBox(height: AppSpacing.lg),
+              _pointsInfo(),
+              const SizedBox(height: AppSpacing.lg),
             ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: StickyActionBar(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppButton(
+              label: 'Kirim Aktivitas',
+              icon: Icons.send_rounded,
+              isLoading: _isLoading,
+              onPressed: _hasPhoto ? _submit : null,
+            ),
+            if (!_hasPhoto)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Text(
+                  'Tambahkan foto bukti untuk mengirim aktivitas.',
+                  textAlign: TextAlign.center,
+                  style: AppText.caption,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _photoArea() {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: AspectRatio(
+          aspectRatio: 4 / 3,
+          child: Material(
+            color: _hasPhoto ? const Color(0xFFE6EBE6) : AppColors.surface,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.lgAll,
+              side: const BorderSide(color: AppColors.primaryLight, width: 2),
+            ),
+            child: InkWell(
+              // TODO(logic): buka kamera / galeri (image picker).
+              onTap: _hasPhoto ? null : () => setState(() => _hasPhoto = true),
+              child: _hasPhoto ? _photoFilled() : _photoEmpty(),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _photoArea(bool hasPhoto) {
-    return InkWell(
-      onTap: (_isSubmitting || hasPhoto || _isPicking) ? null : _chooseSource,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        height: 220,
-        width: double.infinity,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: AppColors.primaryLight,
-            width: 2,
+  Widget _photoEmpty() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(
+                color: AppColors.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.add_a_photo_rounded,
+                size: 36,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Ketuk untuk ambil foto',
+              textAlign: TextAlign.center,
+              style: AppText.label,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Bukti kegiatan kamu',
+              textAlign: TextAlign.center,
+              style: AppText.caption,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'JPG/PNG, maks 5 MB',
+              textAlign: TextAlign.center,
+              style: AppText.caption,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _photoFilled() {
+    return Stack(
+      children: [
+        const Center(
+          child: ExcludeSemantics(
+            child: Icon(
+              Icons.image_rounded,
+              size: 96,
+              color: Color(0xFF9AA39A),
+            ),
           ),
         ),
-        child: _isPicking
-            ? const Center(child: CircularProgressIndicator())
-            : hasPhoto
-                ? Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.memory(
-                        _photoBytes!,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
-                          color: Colors.black.withValues(alpha: 0.45),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.check_circle,
-                                  color: Colors.white, size: 16),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  _photoName ?? 'Foto siap diupload',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: _isSubmitting ? null : _chooseSource,
-                                child: const Text('Ganti'),
-                              ),
-                              IconButton(
-                                onPressed: _isSubmitting ? null : _clearPhoto,
-                                icon: const Icon(Icons.delete_outline,
-                                    color: Colors.white),
-                                tooltip: 'Hapus foto',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.camera_alt_outlined,
-                          size: 56, color: AppColors.primaryLight),
-                      const SizedBox(height: 12),
-                      Text('Tap untuk ambil foto',
-                          style:
-                              GoogleFonts.poppins(color: AppColors.textGrey)),
-                      Text('Bukti kegiatan kamu',
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: AppColors.textGrey)),
-                    ],
+        Positioned(
+          left: AppSpacing.md,
+          top: AppSpacing.md,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs + 2,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer,
+              borderRadius: AppRadius.xlAll,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 16,
+                  color: AppColors.primaryDark,
+                ),
+                const SizedBox(width: AppSpacing.xs + 2),
+                Text(
+                  'Foto siap diupload',
+                  style: AppText.caption.copyWith(
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w600,
                   ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          right: AppSpacing.md,
+          bottom: AppSpacing.md,
+          child: ElevatedButton.icon(
+            // TODO(logic): pilih foto pengganti.
+            onPressed: () => setState(() => _hasPhoto = false),
+            icon: const Icon(Icons.sync_rounded, size: 18),
+            label: const Text('Ganti Foto'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pointsInfo() {
+    final points = _estimatedPoints;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.primaryContainer,
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, color: AppColors.primaryDark),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Text(
+                      'Estimasi poin',
+                      style: AppText.label.copyWith(
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                    Text(
+                      points == null
+                          ? 'Ditentukan saat verifikasi'
+                          : '+$points poin',
+                      style: AppText.number(
+                        size: 16,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Aktivitas akan diverifikasi dalam 1x24 jam. Poin otomatis masuk setelah disetujui.',
+                  style: AppText.caption.copyWith(
+                    color: AppColors.textPrimary,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

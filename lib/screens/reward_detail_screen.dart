@@ -1,29 +1,77 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
-import '../theme.dart';
-import '../models/models.dart';
-import '../state/state.dart';
 
-class RewardDetailScreen extends StatelessWidget {
+import '../theme.dart';
+import '../data/dummy_data.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_icons.dart';
+import '../widgets/app_snackbar.dart';
+import '../widgets/content_width.dart';
+import '../widgets/sticky_action_bar.dart';
+
+class RewardDetailScreen extends StatefulWidget {
   final Map<String, dynamic> reward;
   const RewardDetailScreen({super.key, required this.reward});
 
   @override
-  Widget build(BuildContext context) {
-    final store = context.watch<AppStore>();
-    final rewardId = '${reward['id']}';
+  State<RewardDetailScreen> createState() => _RewardDetailScreenState();
+}
 
-    // Ambil versi terbaru dari store supaya stok/poin ikut berubah
-    // setelah penukaran tanpa perlu menutup layar.
-    final current = store.rewards.firstWhere(
-      (r) => r.id == rewardId,
-      orElse: () => Reward.fromJson(reward),
+class _RewardDetailScreenState extends State<RewardDetailScreen> {
+  bool _isLoading = false;
+
+  Map<String, dynamic> get reward => widget.reward;
+
+  Future<void> _confirm() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Container(
+          width: 56,
+          height: 56,
+          decoration: const BoxDecoration(
+            color: AppColors.primaryContainer,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.redeem_rounded,
+            size: 28,
+            color: AppColors.primary,
+          ),
+        ),
+        title: const Text('Konfirmasi', textAlign: TextAlign.center),
+        content: Text(
+          'Tukar ${reward['points']} poin dengan "${reward['title']}"?',
+          textAlign: TextAlign.center,
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowDirection: VerticalDirection.down,
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Tukar'),
+          ),
+        ],
+      ),
     );
+    if (confirmed != true || !mounted) return;
 
-    final userPoints = store.points;
-    final canRedeem = current.canRedeem(userPoints);
-    final shortfall = current.pointsShortfall(userPoints);
+    setState(() => _isLoading = true);
+    // TODO(logic): proses penukaran ke server; delay ini hanya simulasi loading.
+    await Future.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    AppSnackBar.success(context, 'Reward berhasil ditukar!');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userPoints = DummyData.userPoints;
+    final rewardPoints = reward['points'] as int;
+    final canRedeem = userPoints >= rewardPoints;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Reward')),
@@ -31,150 +79,151 @@ class RewardDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              height: 220,
-              color: AppColors.primaryLight.withValues(alpha: 0.2),
-              child: Center(
-                child:
-                    Text(current.image, style: const TextStyle(fontSize: 110)),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(current.title,
-                      style: GoogleFonts.poppins(
-                          fontSize: 22, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.inventory_2_outlined,
-                          size: 16, color: AppColors.textGrey),
-                      const SizedBox(width: 4),
-                      Text(
-                          current.stock > 0
-                              ? 'Stok: ${current.stock}'
-                              : 'Stok habis',
-                          style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              color: current.stock > 0
-                                  ? AppColors.textGrey
-                                  : AppColors.danger)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            _cover(),
+            ContentWidth(
+              maxWidth: 640,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(reward['title'] as String, style: AppText.h1),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
                       children: [
-                        Text('Harga Poin',
-                            style: GoogleFonts.poppins(
-                                fontSize: 14, fontWeight: FontWeight.w500)),
-                        Text('${current.points} poin',
-                            style: GoogleFonts.poppins(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text('Deskripsi',
-                      style: GoogleFonts.poppins(
-                          fontSize: 15, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
-                  Text(current.description,
-                      style: GoogleFonts.poppins(fontSize: 14, height: 1.6)),
-                  const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: canRedeem
-                          ? AppColors.success.withValues(alpha: 0.1)
-                          : AppColors.danger.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          canRedeem
-                              ? Icons.check_circle_outline
-                              : Icons.info_outline,
-                          color:
-                              canRedeem ? AppColors.success : AppColors.danger,
+                        const Icon(
+                          Icons.inventory_2_outlined,
+                          size: 16,
+                          color: AppColors.textSecondary,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            canRedeem
-                                ? 'Poin kamu cukup untuk tukar reward ini!'
-                                : current.stock <= 0
-                                    ? 'Stok reward sedang habis.'
-                                    : 'Poin kamu kurang $shortfall untuk tukar reward ini.',
-                            style: GoogleFonts.poppins(fontSize: 12),
-                          ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          'Stok: ${reward['stock']}',
+                          style: AppText.caption.copyWith(fontSize: 13),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: canRedeem
-                          ? () => _confirmRedeem(context, current)
-                          : null,
-                      child: Text(canRedeem
-                          ? 'Tukar Sekarang'
-                          : current.stock <= 0
-                              ? 'Stok Habis'
-                              : 'Poin Tidak Cukup'),
+                    const SizedBox(height: AppSpacing.lg),
+                    _priceCard(rewardPoints),
+                    const SizedBox(height: AppSpacing.xl),
+                    Text('Deskripsi', style: AppText.h3),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      reward['description'] as String,
+                      style: AppText.body.copyWith(height: 1.6),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.xl),
+                    _affordCard(canRedeem, rewardPoints - userPoints),
+                  ],
+                ),
               ),
             ),
           ],
         ),
       ),
+      bottomNavigationBar: StickyActionBar(
+        child: AppButton(
+          label: canRedeem ? 'Tukar Sekarang' : 'Poin Tidak Cukup',
+          icon: canRedeem ? Icons.redeem_rounded : null,
+          isLoading: _isLoading,
+          onPressed: canRedeem ? _confirm : null,
+        ),
+      ),
     );
   }
 
-  void _confirmRedeem(BuildContext context, Reward current) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Konfirmasi',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        content: Text('Tukar ${current.points} poin dengan "${current.title}"?',
-            style: GoogleFonts.poppins()),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
+  Widget _cover() {
+    return Container(
+      width: double.infinity,
+      height: 240,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.primaryContainer, Color(0xFFC8E6C9)],
+        ),
+      ),
+      child: Center(
+        child: ExcludeSemantics(
+          child: Container(
+            width: 148,
+            height: 148,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.75),
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.card,
+            ),
+            child: Icon(
+              AppIcons.reward(reward['image'] as String),
+              size: 80,
+              color: AppColors.primary,
+            ),
           ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              final result = context.read<AppStore>().redeem(current);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(result.message),
-                  backgroundColor:
-                      result.isSuccess ? AppColors.success : AppColors.danger,
-                ),
-              );
-            },
-            child: const Text('Tukar'),
+        ),
+      ),
+    );
+  }
+
+  Widget _priceCard(int points) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.primaryContainer,
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.stars_rounded, color: AppColors.accent, size: 28),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              'Harga Poin',
+              style: AppText.label.copyWith(color: AppColors.primaryDark),
+            ),
+          ),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${AppFormat.number(points)} poin',
+                style: AppText.number(size: 22, color: AppColors.primaryDark),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _affordCard(bool canRedeem, int deficit) {
+    final fg = canRedeem ? AppColors.primaryDark : AppColors.dangerDark;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: canRedeem
+            ? AppColors.primaryContainer
+            : AppColors.dangerContainer,
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            canRedeem ? Icons.check_circle_rounded : Icons.info_rounded,
+            color: fg,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              canRedeem
+                  ? 'Poin kamu cukup untuk tukar reward ini!'
+                  : 'Poin kamu kurang $deficit untuk tukar reward ini.',
+              style: AppText.body.copyWith(
+                fontSize: 13,
+                color: fg,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),
