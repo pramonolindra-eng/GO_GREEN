@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../data/categories.dart';
+import '../state/state.dart';
 import '../theme.dart';
 import '../utils/validators.dart';
 
@@ -125,10 +127,15 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
 
     setState(() => _isSubmitting = true);
 
-    // Simulasi proses unggah. Pada branch feat/upload-save-to-store,
-    // bagian ini diganti penyimpanan ke AppStore (lalu API).
+    // Simulasi proses unggah; nanti diganti pemanggilan API.
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
+
+    context.read<AppStore>().addActivity(
+          category: _category,
+          description: _desc.text,
+          photoUrl: _photoName,
+        );
 
     setState(() => _isSubmitting = false);
     ScaffoldMessenger.of(context).showSnackBar(
