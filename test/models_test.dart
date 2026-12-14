@@ -47,8 +47,8 @@ void main() {
     });
 
     test('stok habis tidak bisa ditukar walau poin cukup', () {
-      final reward = Reward.fromJson(DummyData.rewards.first)
-          .copyWith(stock: 0);
+      final reward =
+          Reward.fromJson(DummyData.rewards.first).copyWith(stock: 0);
 
       expect(reward.isAvailable, isFalse);
       expect(reward.canRedeem(99999), isFalse);
