@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
+import '../models/models.dart';
+import '../state/state.dart';
 
 class RewardDetailScreen extends StatelessWidget {
   final Map<String, dynamic> reward;
@@ -9,9 +11,19 @@ class RewardDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userPoints = DummyData.userPoints;
-    final rewardPoints = reward['points'] as int;
-    final canRedeem = userPoints >= rewardPoints;
+    final store = context.watch<AppStore>();
+    final rewardId = '${reward['id']}';
+
+    // Ambil versi terbaru dari store supaya stok/poin ikut berubah
+    // setelah penukaran tanpa perlu menutup layar.
+    final current = store.rewards.firstWhere(
+      (r) => r.id == rewardId,
+      orElse: () => Reward.fromJson(reward),
+    );
+
+    final userPoints = store.points;
+    final canRedeem = current.canRedeem(userPoints);
+    final shortfall = current.pointsShortfall(userPoints);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Reward')),
@@ -24,8 +36,8 @@ class RewardDetailScreen extends StatelessWidget {
               height: 220,
               color: AppColors.primaryLight.withValues(alpha: 0.2),
               child: Center(
-                child: Text(reward['image'],
-                    style: const TextStyle(fontSize: 110)),
+                child:
+                    Text(current.image, style: const TextStyle(fontSize: 110)),
               ),
             ),
             Padding(
@@ -33,7 +45,7 @@ class RewardDetailScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(reward['title'],
+                  Text(current.title,
                       style: GoogleFonts.poppins(
                           fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
@@ -42,9 +54,15 @@ class RewardDetailScreen extends StatelessWidget {
                       const Icon(Icons.inventory_2_outlined,
                           size: 16, color: AppColors.textGrey),
                       const SizedBox(width: 4),
-                      Text('Stok: ${reward['stock']}',
+                      Text(
+                          current.stock > 0
+                              ? 'Stok: ${current.stock}'
+                              : 'Stok habis',
                           style: GoogleFonts.poppins(
-                              fontSize: 13, color: AppColors.textGrey)),
+                              fontSize: 13,
+                              color: current.stock > 0
+                                  ? AppColors.textGrey
+                                  : AppColors.danger)),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -60,7 +78,7 @@ class RewardDetailScreen extends StatelessWidget {
                         Text('Harga Poin',
                             style: GoogleFonts.poppins(
                                 fontSize: 14, fontWeight: FontWeight.w500)),
-                        Text('${reward['points']} poin',
+                        Text('${current.points} poin',
                             style: GoogleFonts.poppins(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -73,7 +91,7 @@ class RewardDetailScreen extends StatelessWidget {
                       style: GoogleFonts.poppins(
                           fontSize: 15, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
-                  Text(reward['description'],
+                  Text(current.description,
                       style: GoogleFonts.poppins(fontSize: 14, height: 1.6)),
                   const SizedBox(height: 20),
                   Container(
@@ -98,7 +116,9 @@ class RewardDetailScreen extends StatelessWidget {
                           child: Text(
                             canRedeem
                                 ? 'Poin kamu cukup untuk tukar reward ini!'
-                                : 'Poin kamu kurang ${rewardPoints - userPoints} untuk tukar reward ini.',
+                                : current.stock <= 0
+                                    ? 'Stok reward sedang habis.'
+                                    : 'Poin kamu kurang $shortfall untuk tukar reward ini.',
                             style: GoogleFonts.poppins(fontSize: 12),
                           ),
                         ),
@@ -110,44 +130,13 @@ class RewardDetailScreen extends StatelessWidget {
                     width: double.infinity,
                     child: ElevatedButton(
                       onPressed: canRedeem
-                          ? () {
-                              showDialog(
-                                context: context,
-                                builder: (_) => AlertDialog(
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16)),
-                                  title: Text('Konfirmasi',
-                                      style: GoogleFonts.poppins(
-                                          fontWeight: FontWeight.bold)),
-                                  content: Text(
-                                      'Tukar ${reward['points']} poin dengan "${reward['title']}"?',
-                                      style: GoogleFonts.poppins()),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: const Text('Batal'),
-                                    ),
-                                    ElevatedButton(
-                                      onPressed: () {
-                                        Navigator.pop(context);
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                                'Reward berhasil ditukar! 🎉'),
-                                            backgroundColor: AppColors.success,
-                                          ),
-                                        );
-                                      },
-                                      child: const Text('Tukar'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }
+                          ? () => _confirmRedeem(context, current)
                           : null,
-                      child: Text(
-                          canRedeem ? 'Tukar Sekarang' : 'Poin Tidak Cukup'),
+                      child: Text(canRedeem
+                          ? 'Tukar Sekarang'
+                          : current.stock <= 0
+                              ? 'Stok Habis'
+                              : 'Poin Tidak Cukup'),
                     ),
                   ),
                 ],
@@ -155,6 +144,39 @@ class RewardDetailScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _confirmRedeem(BuildContext context, Reward current) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Konfirmasi',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        content: Text('Tukar ${current.points} poin dengan "${current.title}"?',
+            style: GoogleFonts.poppins()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              final result = context.read<AppStore>().redeem(current);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(result.message),
+                  backgroundColor:
+                      result.isSuccess ? AppColors.success : AppColors.danger,
+                ),
+              );
+            },
+            child: const Text('Tukar'),
+          ),
+        ],
       ),
     );
   }

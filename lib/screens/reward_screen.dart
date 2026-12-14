@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
+import '../state/state.dart';
 import 'reward_detail_screen.dart';
 
 class RewardScreen extends StatelessWidget {
@@ -9,6 +10,9 @@ class RewardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final rewards = store.rewards;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Tukar Poin')),
       body: Column(
@@ -27,7 +31,7 @@ class RewardScreen extends StatelessWidget {
                     Text('Poin Kamu',
                         style: GoogleFonts.poppins(
                             color: AppColors.textGrey, fontSize: 12)),
-                    Text('${DummyData.userPoints} poin',
+                    Text('${store.points} poin',
                         style: GoogleFonts.poppins(
                             fontSize: 20, fontWeight: FontWeight.bold)),
                   ],
@@ -44,14 +48,14 @@ class RewardScreen extends StatelessWidget {
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
               ),
-              itemCount: DummyData.rewards.length,
+              itemCount: rewards.length,
               itemBuilder: (_, i) {
-                final r = DummyData.rewards[i];
+                final r = rewards[i];
                 return GestureDetector(
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => RewardDetailScreen(reward: r),
+                      builder: (_) => RewardDetailScreen(reward: r.toJson()),
                     ),
                   ),
                   child: Container(
@@ -71,13 +75,13 @@ class RewardScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Center(
-                            child: Text(r['image'],
+                            child: Text(r.image,
                                 style: const TextStyle(fontSize: 44)),
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          r['title'],
+                          r.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
@@ -88,7 +92,7 @@ class RewardScreen extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              '${r['points']}',
+                              '${r.points}',
                               style: GoogleFonts.poppins(
                                 color: AppColors.primary,
                                 fontWeight: FontWeight.bold,
@@ -104,10 +108,12 @@ class RewardScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                'Stok ${r['stock']}',
+                                r.stock > 0 ? 'Stok ${r.stock}' : 'Habis',
                                 style: GoogleFonts.poppins(
                                     fontSize: 10,
-                                    color: AppColors.primary,
+                                    color: r.stock > 0
+                                        ? AppColors.primary
+                                        : AppColors.danger,
                                     fontWeight: FontWeight.w500),
                               ),
                             ),
