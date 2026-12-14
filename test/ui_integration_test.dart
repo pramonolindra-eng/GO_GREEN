@@ -188,4 +188,62 @@ void main() {
     expect(store.redemptions.first.reward.title, 'Voucher GoPay 20K');
     expect(store.redemptions.first.pointsSpent, 500);
   });
+
+  testWidgets('home aman di layar 360dp dengan textScale 1.3',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final store = AppStore.seeded();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppStore>.value(
+        value: store,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.3),
+            ),
+            child: child!,
+          ),
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('SELAMAT DATANG KEMBALI'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('grid reward aman di layar 360dp dengan textScale 1.3',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final store = AppStore.seeded();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppStore>.value(
+        value: store,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.3),
+            ),
+            child: child!,
+          ),
+          home: const RewardScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RewardCard), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }
