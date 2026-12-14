@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/categories.dart';
 import '../theme.dart';
+import '../utils/validators.dart';
 
 class UploadActivityScreen extends StatefulWidget {
   const UploadActivityScreen({super.key});
@@ -22,6 +23,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
   Uint8List? _photoBytes;
   String? _photoName;
   bool _isPicking = false;
+  String? _descError;
 
   @override
   void dispose() {
@@ -113,6 +115,20 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
     });
   }
 
+  void _submit() {
+    final error = Validators.activityDescription(_desc.text);
+    setState(() => _descError = error);
+    if (error != null) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Aktivitas terkirim! 🌱'),
+        backgroundColor: AppColors.success,
+      ),
+    );
+    Navigator.pop(context);
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -178,9 +194,16 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
             TextField(
               controller: _desc,
               maxLines: 4,
-              maxLength: 200,
+              maxLength: Validators.activityDescriptionMax,
+              onChanged: (value) {
+                if (_descError == null) return;
+                setState(
+                  () => _descError = Validators.activityDescription(value),
+                );
+              },
               decoration: InputDecoration(
                 hintText: 'Ceritakan kegiatanmu...',
+                errorText: _descError,
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -212,20 +235,21 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            if (!hasPhoto)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Tambahkan foto bukti dulu sebelum mengirim.',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: hasPhoto
-                    ? () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Aktivitas terkirim! 🌱'),
-                            backgroundColor: AppColors.success,
-                          ),
-                        );
-                        Navigator.pop(context);
-                      }
-                    : null,
+                onPressed: hasPhoto ? _submit : null,
                 child: const Text('Kirim Aktivitas'),
               ),
             ),
