@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/models.dart';
+import '../state/state.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
@@ -17,11 +19,18 @@ class RewardDetailScreen extends StatefulWidget {
 }
 
 class _RewardDetailScreenState extends State<RewardDetailScreen> {
-  bool _isLoading = false;
+  Map<String, dynamic> get _initial => widget.reward;
 
-  Map<String, dynamic> get reward => widget.reward;
+  /// Ambil data reward terbaru dari store (stok bisa berubah setelah ditukar).
+  Reward _currentReward(AppStore store) {
+    final id = '${_initial['id']}';
+    for (final r in store.rewards) {
+      if (r.id == id) return r;
+    }
+    return Reward.fromJson(_initial);
+  }
 
-  Future<void> _confirm() async {
+  Future<void> _confirm(Reward reward) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -40,7 +49,7 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
         ),
         title: const Text('Konfirmasi', textAlign: TextAlign.center),
         content: Text(
-          'Tukar ${reward['points']} poin dengan "${reward['title']}"?',
+          'Tukar ${reward.points} poin dengan "${reward.title}"?',
           textAlign: TextAlign.center,
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -59,19 +68,45 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    setState(() => _isLoading = true);
-    // TODO(logic): proses penukaran ke server; delay ini hanya simulasi loading.
-    await Future.delayed(const Duration(milliseconds: 700));
+    final result = context.read<AppStore>().redeem(reward);
     if (!mounted) return;
-    setState(() => _isLoading = false);
-    AppSnackBar.success(context, 'Reward berhasil ditukar!');
+
+    if (result.isSuccess) {
+      AppSnackBar.success(
+        context,
+        'Berhasil menukar "${reward.title}". Sisa ${result.pointsLeft} poin.',
+      );
+    } else {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            backgroundColor: AppColors.dangerDark,
+            content: Text(result.message),
+          ),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final userPoints = DummyData.userPoints;
-    final rewardPoints = reward['points'] as int;
-    final canRedeem = userPoints >= rewardPoints;
+    final store = context.watch<AppStore>();
+    final reward = _currentReward(store);
+
+    final userPoints = store.points;
+    final outOfStock = !reward.isAvailable;
+    final canRedeem = reward.canRedeem(userPoints);
+    final shortfall = reward.pointsShortfall(userPoints);
+
+    final String label;
+    if (outOfStock) {
+      label = 'Stok Habis';
+    } else if (!canRedeem) {
+      label = 'Poin Tidak Cukup';
+    } else {
+      label = 'Tukar Sekarang';
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Reward')),
@@ -79,7 +114,7 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _cover(),
+            _cover(reward),
             ContentWidth(
               maxWidth: 640,
               child: Padding(
@@ -87,7 +122,7 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(reward['title'] as String, style: AppText.h1),
+                    Text(reward.title, style: AppText.h1),
                     const SizedBox(height: AppSpacing.sm),
                     Row(
                       children: [
@@ -98,22 +133,26 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         Text(
-                          'Stok: ${reward['stock']}',
+                          'Stok: ${reward.stock}',
                           style: AppText.caption.copyWith(fontSize: 13),
                         ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    _priceCard(rewardPoints),
+                    _priceCard(reward.points),
                     const SizedBox(height: AppSpacing.xl),
                     Text('Deskripsi', style: AppText.h3),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      reward['description'] as String,
+                      reward.description,
                       style: AppText.body.copyWith(height: 1.6),
                     ),
                     const SizedBox(height: AppSpacing.xl),
-                    _affordCard(canRedeem, rewardPoints - userPoints),
+                    _affordCard(
+                      canRedeem: canRedeem,
+                      outOfStock: outOfStock,
+                      shortfall: shortfall,
+                    ),
                   ],
                 ),
               ),
@@ -123,16 +162,15 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
       ),
       bottomNavigationBar: StickyActionBar(
         child: AppButton(
-          label: canRedeem ? 'Tukar Sekarang' : 'Poin Tidak Cukup',
+          label: label,
           icon: canRedeem ? Icons.redeem_rounded : null,
-          isLoading: _isLoading,
-          onPressed: canRedeem ? _confirm : null,
+          onPressed: canRedeem ? () => _confirm(reward) : null,
         ),
       ),
     );
   }
 
-  Widget _cover() {
+  Widget _cover(Reward reward) {
     return Container(
       width: double.infinity,
       height: 240,
@@ -154,7 +192,7 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
               boxShadow: AppShadows.card,
             ),
             child: Icon(
-              AppIcons.reward(reward['image'] as String),
+              AppIcons.reward(reward.image),
               size: 80,
               color: AppColors.primary,
             ),
@@ -195,14 +233,26 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
     );
   }
 
-  Widget _affordCard(bool canRedeem, int deficit) {
+  Widget _affordCard({
+    required bool canRedeem,
+    required bool outOfStock,
+    required int shortfall,
+  }) {
     final fg = canRedeem ? AppColors.primaryDark : AppColors.dangerDark;
+    final String message;
+    if (outOfStock) {
+      message = 'Stok reward ini sudah habis. Coba reward lain dulu, ya.';
+    } else if (canRedeem) {
+      message = 'Poin kamu cukup untuk tukar reward ini!';
+    } else {
+      message = 'Poin kamu kurang ${AppFormat.number(shortfall)} untuk tukar reward ini.';
+    }
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: canRedeem
-            ? AppColors.primaryContainer
-            : AppColors.dangerContainer,
+        color:
+            canRedeem ? AppColors.primaryContainer : AppColors.dangerContainer,
         borderRadius: AppRadius.mdAll,
       ),
       child: Row(
@@ -215,9 +265,7 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
-              canRedeem
-                  ? 'Poin kamu cukup untuk tukar reward ini!'
-                  : 'Poin kamu kurang $deficit untuk tukar reward ini.',
+              message,
               style: AppText.body.copyWith(
                 fontSize: 13,
                 color: fg,

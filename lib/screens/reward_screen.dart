@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/models.dart';
+import '../state/state.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
@@ -20,21 +22,21 @@ class _RewardScreenState extends State<RewardScreen> {
 
   int _filter = 0;
 
-  List<Map<String, dynamic>> get _items {
-    var list = List<Map<String, dynamic>>.of(DummyData.rewards);
+  List<Reward> _items(AppStore store) {
+    final list = store.rewards.toList();
     if (_filter == 1) {
-      list = list
-          .where((r) => (r['points'] as int) <= DummyData.userPoints)
-          .toList();
-    } else if (_filter == 2) {
-      list.sort((a, b) => (a['points'] as int).compareTo(b['points'] as int));
+      return list.where((r) => r.points <= store.points).toList();
+    }
+    if (_filter == 2) {
+      list.sort((a, b) => a.points.compareTo(b.points));
     }
     return list;
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = _items;
+    final store = context.watch<AppStore>();
+    final items = _items(store);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tukar Poin')),
@@ -45,9 +47,9 @@ class _RewardScreenState extends State<RewardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: AppSpacing.lg),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                child: _BalanceCard(),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: _BalanceCard(points: store.points),
               ),
               const SizedBox(height: AppSpacing.lg),
               FilterChipRow(
@@ -57,12 +59,16 @@ class _RewardScreenState extends State<RewardScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                   child: EmptyState(
                     icon: Icons.card_giftcard_rounded,
-                    title: 'Belum ada reward',
-                    description: 'Reward yang terjangkau akan muncul saat poinmu bertambah.',
+                    title: _filter == 1
+                        ? 'Belum ada reward terjangkau'
+                        : 'Belum ada reward',
+                    description: _filter == 1
+                        ? 'Kumpulkan poin lagi untuk membuka reward berikutnya.'
+                        : 'Reward baru akan muncul di sini.',
                   ),
                 )
               else
@@ -76,7 +82,7 @@ class _RewardScreenState extends State<RewardScreen> {
                   child: LayoutBuilder(
                     builder: (context, c) {
                       final cols = c.maxWidth >= 600 ? 3 : 2;
-                      return _grid(items, cols);
+                      return _grid(items, cols, store.points);
                     },
                   ),
                 ),
@@ -89,7 +95,7 @@ class _RewardScreenState extends State<RewardScreen> {
 
   /// Grid 2/3 kolom dengan tinggi kartu mengikuti isi (tanpa aspect ratio tetap),
   /// sehingga aman di 360dp dan textScale 1.3.
-  Widget _grid(List<Map<String, dynamic>> items, int cols) {
+  Widget _grid(List<Reward> items, int cols, int userPoints) {
     final rows = <Widget>[];
     for (var i = 0; i < items.length; i += cols) {
       final end = i + cols > items.length ? items.length : i + cols;
@@ -106,13 +112,14 @@ class _RewardScreenState extends State<RewardScreen> {
                   Expanded(
                     child: j < rowItems.length
                         ? RewardCard(
-                            reward: rowItems[j],
-                            userPoints: DummyData.userPoints,
+                            reward: rowItems[j].toJson(),
+                            userPoints: userPoints,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) =>
-                                    RewardDetailScreen(reward: rowItems[j]),
+                                builder: (_) => RewardDetailScreen(
+                                  reward: rowItems[j].toJson(),
+                                ),
                               ),
                             ),
                           )
@@ -130,7 +137,9 @@ class _RewardScreenState extends State<RewardScreen> {
 }
 
 class _BalanceCard extends StatelessWidget {
-  const _BalanceCard();
+  const _BalanceCard({required this.points});
+
+  final int points;
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +178,7 @@ class _BalanceCard extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      '${AppFormat.number(DummyData.userPoints)} poin',
+                      '${AppFormat.number(points)} poin',
                       style: AppText.number(size: 24),
                     ),
                   ),
