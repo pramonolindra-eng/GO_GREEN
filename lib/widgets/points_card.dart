@@ -34,9 +34,26 @@ class PointsCard extends StatelessWidget {
               Row(children: [
                 Container(width: 34, height: 34, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.spa_rounded, color: Color(0xFFD5F05B), size: 19)),
                 const SizedBox(width: 10),
-                Text('DOMPET HIJAU', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82), fontWeight: FontWeight.w700, letterSpacing: 1.3)),
-                const Spacer(),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white.withValues(alpha: .15))), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.workspace_premium_rounded, size: 15, color: Color(0xFFD5F05B)), const SizedBox(width: 5), Text(level, style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w600))])),
+                Expanded(
+                  child: Text(
+                    'DOMPET HIJAU',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82), fontWeight: FontWeight.w700, letterSpacing: 1.3),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white.withValues(alpha: .15))),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.workspace_premium_rounded, size: 15, color: Color(0xFFD5F05B)),
+                      const SizedBox(width: 5),
+                      Flexible(child: Text(level, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w600))),
+                    ]),
+                  ),
+                ),
               ]),
               const SizedBox(height: 25),
               Text('Total poin terkumpul', style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .82))),
