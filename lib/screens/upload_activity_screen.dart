@@ -23,6 +23,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
   Uint8List? _photoBytes;
   String? _photoName;
   bool _isPicking = false;
+  bool _isSubmitting = false;
   String? _descError;
 
   @override
@@ -115,11 +116,21 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+
     final error = Validators.activityDescription(_desc.text);
     setState(() => _descError = error);
     if (error != null) return;
 
+    setState(() => _isSubmitting = true);
+
+    // Simulasi proses unggah. Pada branch feat/upload-save-to-store,
+    // bagian ini diganti penyimpanan ke AppStore (lalu API).
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (!mounted) return;
+
+    setState(() => _isSubmitting = false);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Aktivitas terkirim! 🌱'),
@@ -144,116 +155,131 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
     final selectedCategory = categoryByName(_category);
     final hasPhoto = _photoBytes != null;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Upload Aktivitas')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _photoArea(hasPhoto),
-            const SizedBox(height: 24),
-            Text('Kategori Sampah',
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: kActivityCategories.map((category) {
-                final selected = category.name == _category;
-                return GestureDetector(
-                  onTap: () => setState(() => _category = category.name),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: selected ? AppColors.primary : Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.primary
-                            : AppColors.textGrey.withValues(alpha: 0.3),
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Upload Aktivitas')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _photoArea(hasPhoto),
+              const SizedBox(height: 24),
+              Text('Kategori Sampah',
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: kActivityCategories.map((category) {
+                  final selected = category.name == _category;
+                  return GestureDetector(
+                    onTap: _isSubmitting
+                        ? null
+                        : () => setState(() => _category = category.name),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: selected ? AppColors.primary : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.textGrey.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        '${category.icon}  ${category.name}',
+                        style: GoogleFonts.poppins(
+                          color: selected ? Colors.white : AppColors.textDark,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
-                    child: Text(
-                      '${category.icon}  ${category.name}',
-                      style: GoogleFonts.poppins(
-                        color: selected ? Colors.white : AppColors.textDark,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 13,
-                      ),
-                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 20),
+              Text('Deskripsi',
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _desc,
+                enabled: !_isSubmitting,
+                maxLines: 4,
+                maxLength: Validators.activityDescriptionMax,
+                onChanged: (value) {
+                  if (_descError == null) return;
+                  setState(
+                    () => _descError = Validators.activityDescription(value),
+                  );
+                },
+                decoration: InputDecoration(
+                  hintText: 'Ceritakan kegiatanmu...',
+                  errorText: _descError,
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
                   ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 20),
-            Text('Deskripsi',
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _desc,
-              maxLines: 4,
-              maxLength: Validators.activityDescriptionMax,
-              onChanged: (value) {
-                if (_descError == null) return;
-                setState(
-                  () => _descError = Validators.activityDescription(value),
-                );
-              },
-              decoration: InputDecoration(
-                hintText: 'Ceritakan kegiatanmu...',
-                errorText: _descError,
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline, color: AppColors.accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Aktivitas akan diverifikasi dalam 1x24 jam. Poin otomatis '
+                        'masuk setelah disetujui. Estimasi poin: '
+                        '${selectedCategory.estimatedPoints} poin.',
+                        style: GoogleFonts.poppins(fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.accent.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline, color: AppColors.accent),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Aktivitas akan diverifikasi dalam 1x24 jam. Poin otomatis '
-                      'masuk setelah disetujui. Estimasi poin: '
-                      '${selectedCategory.estimatedPoints} poin.',
-                      style: GoogleFonts.poppins(fontSize: 12),
+              const SizedBox(height: 24),
+              if (!hasPhoto)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Tambahkan foto bukti dulu sebelum mengirim.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColors.danger,
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            if (!hasPhoto)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Tambahkan foto bukti dulu sebelum mengirim.',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: AppColors.danger,
-                  ),
+                ),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: (hasPhoto && !_isSubmitting) ? _submit : null,
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Kirim Aktivitas'),
                 ),
               ),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: hasPhoto ? _submit : null,
-                child: const Text('Kirim Aktivitas'),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -261,7 +287,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
 
   Widget _photoArea(bool hasPhoto) {
     return InkWell(
-      onTap: hasPhoto || _isPicking ? null : _chooseSource,
+      onTap: (_isSubmitting || hasPhoto || _isPicking) ? null : _chooseSource,
       borderRadius: BorderRadius.circular(16),
       child: Container(
         height: 220,
@@ -311,11 +337,11 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                                 ),
                               ),
                               TextButton(
-                                onPressed: _chooseSource,
+                                onPressed: _isSubmitting ? null : _chooseSource,
                                 child: const Text('Ganti'),
                               ),
                               IconButton(
-                                onPressed: _clearPhoto,
+                                onPressed: _isSubmitting ? null : _clearPhoto,
                                 icon: const Icon(Icons.delete_outline,
                                     color: Colors.white),
                                 tooltip: 'Hapus foto',
