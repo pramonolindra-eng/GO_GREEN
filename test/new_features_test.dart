@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_green/core/api/api.dart';
 import 'package:go_green/core/storage/session_storage.dart';
 import 'package:go_green/screens/activity_detail_screen.dart';
 import 'package:go_green/screens/article_detail_screen.dart';
@@ -9,9 +12,12 @@ import 'package:go_green/screens/change_password_screen.dart';
 import 'package:go_green/screens/edit_profile_screen.dart';
 import 'package:go_green/screens/notification_list_screen.dart';
 import 'package:go_green/screens/redemption_history_screen.dart';
+import 'package:go_green/screens/reset_password_screen.dart';
 import 'package:go_green/state/state.dart';
 import 'package:go_green/theme.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -152,5 +158,108 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.unreadNotificationCount, 0);
+  });
+
+  testWidgets('ResetPasswordScreen memvalidasi token dan password baru',
+      (tester) async {
+    final store = AppStore.seeded();
+
+    await tester.pumpWidget(
+      wrap(store, const ResetPasswordScreen(initialEmail: 'user@example.com')),
+    );
+
+    await tester.ensureVisible(find.text('Simpan Password Baru'));
+    await tester.tap(find.text('Simpan Password Baru'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kode/token reset wajib diisi.'), findsOneWidget);
+    expect(find.text('Password wajib diisi.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(1), 'TOKEN123');
+    await tester.enterText(find.byType(TextField).at(2), 'baru123');
+    await tester.enterText(find.byType(TextField).at(3), 'baru123');
+    await tester.ensureVisible(find.text('Simpan Password Baru'));
+    await tester.tap(find.text('Simpan Password Baru'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Atur Password Baru'), findsNothing);
+  });
+
+  test('AppStore pagination loadMoreActivities memuat halaman berikutnya',
+      () async {
+    final api = GoGreenApi(
+      ApiClient(
+        baseUrl: 'http://example.test/api',
+        httpClient: MockClient((request) async {
+          final path = request.url.path;
+          final page = request.url.queryParameters['page'] ?? '1';
+          if (path.endsWith('/dashboard')) {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': {
+                  'user': {
+                    'id': 1,
+                    'name': 'Demo',
+                    'email': 'demo@example.com',
+                    'points': 100,
+                    'level': 'Pemula',
+                  },
+                  'stats': {
+                    'total_activities': 2,
+                    'total_weight_kg': 1,
+                    'verified': 2,
+                    'pending': 0,
+                    'rejected': 0,
+                  },
+                  'recent_activities': [],
+                },
+              }),
+              200,
+            );
+          }
+          if (path.endsWith('/activities')) {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': [
+                  {
+                    'id': page == '1' ? 1 : 2,
+                    'category': 'Plastik',
+                    'points': 20,
+                    'status': 'verified',
+                    'date': '15 Des 2026',
+                    'description': 'Halaman $page',
+                    'icon': '♻️',
+                  },
+                ],
+                'meta': {
+                  'current_page': int.parse(page),
+                  'per_page': 1,
+                  'total': 2,
+                  'last_page': 2,
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response(
+            jsonEncode({'success': true, 'data': []}),
+            200,
+          );
+        }),
+      ),
+    );
+
+    final store = AppStore.seeded(api: api, useLiveApi: true);
+    await store.refreshAll();
+    expect(store.activities, hasLength(1));
+    expect(store.hasMoreActivities, isTrue);
+
+    await store.loadMoreActivities();
+    expect(store.activities, hasLength(2));
+    expect(store.hasMoreActivities, isFalse);
   });
 }

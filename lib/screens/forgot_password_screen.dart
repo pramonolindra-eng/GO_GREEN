@@ -9,6 +9,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/content_width.dart';
+import 'reset_password_screen.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key, this.initialEmail});
@@ -147,6 +148,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     isLoading: _isLoading,
                     onPressed: _submit,
                   ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ResetPasswordScreen(
+                                initialEmail: _email.text.trim(),
+                              ),
+                            ),
+                          ),
+                  child: const Text('Sudah punya token? Atur Password Baru'),
                 ),
               ],
             ),

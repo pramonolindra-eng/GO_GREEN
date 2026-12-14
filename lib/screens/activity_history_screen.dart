@@ -8,6 +8,7 @@ import '../widgets/activity_card.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
+import '../widgets/skeleton_card.dart';
 import 'activity_detail_screen.dart';
 
 class ActivityHistoryScreen extends StatefulWidget {
@@ -72,39 +73,83 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
-            child: items.isEmpty
-                ? EmptyState(
-                    icon: _search.text.trim().isEmpty
-                        ? Icons.inbox_rounded
-                        : Icons.search_off_rounded,
-                    title: _search.text.trim().isEmpty
-                        ? 'Belum ada aktivitas'
-                        : 'Aktivitas tidak ditemukan',
-                    description: _search.text.trim().isEmpty
-                        ? 'Aktivitas dengan status ini akan muncul di sini.'
-                        : 'Coba kata kunci lain atau pilih tab yang berbeda.',
-                  )
-                : ContentWidth(
+            child: store.isSyncing && items.isEmpty
+                ? ContentWidth(
                     maxWidth: 720,
-                    child: ListView.builder(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: ListView(
                       padding: const EdgeInsets.all(AppSpacing.lg),
-                      itemCount: items.length,
-                      itemBuilder: (_, i) {
-                        final item = items[i];
-                        return ActivityCard(
-                          activity: item.toJson(),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  ActivityDetailScreen(activity: item),
+                      children: const [
+                        SkeletonCard(height: 88),
+                        SizedBox(height: AppSpacing.md),
+                        SkeletonCard(height: 88),
+                        SizedBox(height: AppSpacing.md),
+                        SkeletonCard(height: 88),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    color: AppColors.primary,
+                    onRefresh: store.refreshData,
+                    child: items.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: [
+                              const SizedBox(height: AppSpacing.xl),
+                              EmptyState(
+                                icon: _search.text.trim().isEmpty
+                                    ? Icons.inbox_rounded
+                                    : Icons.search_off_rounded,
+                                title: _search.text.trim().isEmpty
+                                    ? 'Belum ada aktivitas'
+                                    : 'Aktivitas tidak ditemukan',
+                                description: _search.text.trim().isEmpty
+                                    ? 'Aktivitas dengan status ini akan muncul di sini.'
+                                    : 'Coba kata kunci lain atau pilih tab yang berbeda.',
+                              ),
+                            ],
+                          )
+                        : ContentWidth(
+                            maxWidth: 720,
+                            child: ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding: const EdgeInsets.all(AppSpacing.lg),
+                              itemCount: items.length +
+                                  (store.hasMoreActivities ? 1 : 0),
+                              itemBuilder: (_, i) {
+                                if (i >= items.length) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: AppSpacing.sm,
+                                    ),
+                                    child: Center(
+                                      child: store.isLoadingMoreActivities
+                                          ? const CircularProgressIndicator()
+                                          : OutlinedButton(
+                                              onPressed:
+                                                  store.loadMoreActivities,
+                                              child: const Text(
+                                                'Muat lebih banyak',
+                                              ),
+                                            ),
+                                    ),
+                                  );
+                                }
+                                final item = items[i];
+                                return ActivityCard(
+                                  activity: item.toJson(),
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          ActivityDetailScreen(activity: item),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
-                        );
-                      },
-                    ),
                   ),
           ),
         ],

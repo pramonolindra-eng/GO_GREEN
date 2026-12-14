@@ -67,6 +67,16 @@ class AppStore extends ChangeNotifier {
   bool _isSyncing = false;
   Set<String> _readNotificationIds = {};
 
+  PaginationMeta? _activitiesMeta;
+  PaginationMeta? _rewardsMeta;
+  PaginationMeta? _articlesMeta;
+  PaginationMeta? _redemptionsMeta;
+
+  bool _isLoadingMoreActivities = false;
+  bool _isLoadingMoreRewards = false;
+  bool _isLoadingMoreArticles = false;
+  bool _isLoadingMoreRedemptions = false;
+
   // ---------------------------------------------------------------- getters
 
   User get user => _user;
@@ -75,6 +85,16 @@ class AppStore extends ChangeNotifier {
   bool get isAuthenticated => _isAuthenticated;
   bool get isSyncing => _isSyncing;
   String? get token => _token;
+
+  bool get hasMoreActivities => _activitiesMeta?.hasMore ?? false;
+  bool get hasMoreRewards => _rewardsMeta?.hasMore ?? false;
+  bool get hasMoreArticles => _articlesMeta?.hasMore ?? false;
+  bool get hasMoreRedemptions => _redemptionsMeta?.hasMore ?? false;
+
+  bool get isLoadingMoreActivities => _isLoadingMoreActivities;
+  bool get isLoadingMoreRewards => _isLoadingMoreRewards;
+  bool get isLoadingMoreArticles => _isLoadingMoreArticles;
+  bool get isLoadingMoreRedemptions => _isLoadingMoreRedemptions;
 
   /// Aktivitas terbaru lebih dulu.
   List<Activity> get activities => List.unmodifiable(_activities);
@@ -325,6 +345,33 @@ class AppStore extends ChangeNotifier {
     return 'Instruksi reset password telah dikirim ke ${email.trim()}.';
   }
 
+  Future<String> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    if (useLiveApi && _api != null) {
+      return _api!.resetPassword(
+        email: email,
+        token: token,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    return 'Password berhasil diperbarui.';
+  }
+
+  Future<void> refreshData() async {
+    if (useLiveApi && _api != null) {
+      await refreshAll();
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    notifyListeners();
+  }
+
   Future<void> logout() async {
     if (useLiveApi && _api != null && _token != null) {
       try {
@@ -354,29 +401,114 @@ class AppStore extends ChangeNotifier {
         _api!.fetchNotifications(),
       ]);
 
-      final actList = (results[0] as PaginatedList<Activity>).items;
-      final rewardList = (results[1] as PaginatedList<Reward>).items;
-      final articleList = (results[2] as PaginatedList<Article>).items;
-      final redemptionList = (results[3] as PaginatedList<Redemption>).items;
+      final actPage = results[0] as PaginatedList<Activity>;
+      final rewardPage = results[1] as PaginatedList<Reward>;
+      final articlePage = results[2] as PaginatedList<Article>;
+      final redemptionPage = results[3] as PaginatedList<Redemption>;
       final notifList = results[4] as List<NotificationItem>;
+
+      _activitiesMeta = actPage.meta;
+      _rewardsMeta = rewardPage.meta;
+      _articlesMeta = articlePage.meta;
+      _redemptionsMeta = redemptionPage.meta;
 
       _activities
         ..clear()
-        ..addAll(actList);
+        ..addAll(actPage.items);
       _rewards
         ..clear()
-        ..addAll(rewardList);
+        ..addAll(rewardPage.items);
       _articles
         ..clear()
-        ..addAll(articleList);
+        ..addAll(articlePage.items);
       _redemptions
         ..clear()
-        ..addAll(redemptionList);
+        ..addAll(redemptionPage.items);
       _notifications
         ..clear()
         ..addAll(notifList);
     } finally {
       _isSyncing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMoreActivities() async {
+    if (!useLiveApi ||
+        _api == null ||
+        _isLoadingMoreActivities ||
+        !hasMoreActivities) {
+      return;
+    }
+    _isLoadingMoreActivities = true;
+    notifyListeners();
+    try {
+      final nextPage = (_activitiesMeta?.currentPage ?? 1) + 1;
+      final res = await _api!.fetchActivities(page: nextPage);
+      _activitiesMeta = res.meta;
+      _activities.addAll(res.items);
+    } finally {
+      _isLoadingMoreActivities = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMoreRewards() async {
+    if (!useLiveApi ||
+        _api == null ||
+        _isLoadingMoreRewards ||
+        !hasMoreRewards) {
+      return;
+    }
+    _isLoadingMoreRewards = true;
+    notifyListeners();
+    try {
+      final nextPage = (_rewardsMeta?.currentPage ?? 1) + 1;
+      final res = await _api!.fetchRewards(page: nextPage);
+      _rewardsMeta = res.meta;
+      _rewards.addAll(res.items);
+    } finally {
+      _isLoadingMoreRewards = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMoreArticles() async {
+    if (!useLiveApi ||
+        _api == null ||
+        _isLoadingMoreArticles ||
+        !hasMoreArticles) {
+      return;
+    }
+    _isLoadingMoreArticles = true;
+    notifyListeners();
+    try {
+      final nextPage = (_articlesMeta?.currentPage ?? 1) + 1;
+      final res = await _api!.fetchArticles(page: nextPage);
+      _articlesMeta = res.meta;
+      _articles.addAll(res.items);
+    } finally {
+      _isLoadingMoreArticles = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMoreRedemptions() async {
+    if (!useLiveApi ||
+        _api == null ||
+        _isLoadingMoreRedemptions ||
+        !hasMoreRedemptions) {
+      return;
+    }
+    _isLoadingMoreRedemptions = true;
+    notifyListeners();
+    try {
+      final nextPage = (_redemptionsMeta?.currentPage ?? 1) + 1;
+      final res = await _api!.fetchRedemptions(page: nextPage);
+      _redemptionsMeta = res.meta;
+      _redemptions.addAll(res.items);
+    } finally {
+      _isLoadingMoreRedemptions = false;
       notifyListeners();
     }
   }

@@ -8,6 +8,7 @@ import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/reward_card.dart';
+import '../widgets/skeleton_card.dart';
 import 'redemption_history_screen.dart';
 import 'reward_detail_screen.dart';
 
@@ -73,53 +74,82 @@ class _RewardScreenState extends State<RewardScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: ContentWidth(
-          maxWidth: 840,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: AppSpacing.lg),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                child: _BalanceCard(points: store.points),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FilterChipRow(
-                labels: _filters,
-                selectedIndex: _filter,
-                onSelected: (i) => setState(() => _filter = i),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              if (items.isEmpty)
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: store.refreshData,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ContentWidth(
+            maxWidth: 840,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: AppSpacing.lg),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: EmptyState(
-                    icon: Icons.card_giftcard_rounded,
-                    title: _filter == 1
-                        ? 'Belum ada reward terjangkau'
-                        : 'Belum ada reward',
-                    description: _filter == 1
-                        ? 'Kumpulkan poin lagi untuk membuka reward berikutnya.'
-                        : 'Reward baru akan muncul di sini.',
-                  ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    0,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                  ),
-                  child: LayoutBuilder(
-                    builder: (context, c) {
-                      final cols = c.maxWidth >= 600 ? 3 : 2;
-                      return _grid(items, cols, store.points);
-                    },
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  child: _BalanceCard(points: store.points),
                 ),
-            ],
+                const SizedBox(height: AppSpacing.lg),
+                FilterChipRow(
+                  labels: _filters,
+                  selectedIndex: _filter,
+                  onSelected: (i) => setState(() => _filter = i),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                if (store.isSyncing && items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                    child: Column(
+                      children: [
+                        SkeletonCard(height: 160),
+                        SizedBox(height: AppSpacing.md),
+                        SkeletonCard(height: 160),
+                      ],
+                    ),
+                  )
+                else if (items.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                    child: EmptyState(
+                      icon: Icons.card_giftcard_rounded,
+                      title: _filter == 1
+                          ? 'Belum ada reward terjangkau'
+                          : 'Belum ada reward',
+                      description: _filter == 1
+                          ? 'Kumpulkan poin lagi untuk membuka reward berikutnya.'
+                          : 'Reward baru akan muncul di sini.',
+                    ),
+                  )
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final cols = c.maxWidth >= 600 ? 3 : 2;
+                        return _grid(items, cols, store.points);
+                      },
+                    ),
+                  ),
+                  if (store.hasMoreRewards)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                      child: Center(
+                        child: store.isLoadingMoreRewards
+                            ? const CircularProgressIndicator()
+                            : OutlinedButton(
+                                onPressed: store.loadMoreRewards,
+                                child: const Text('Muat lebih banyak'),
+                              ),
+                      ),
+                    ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
