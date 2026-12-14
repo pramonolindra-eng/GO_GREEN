@@ -20,23 +20,46 @@ class RedemptionHistoryScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Riwayat Penukaran')),
-      body: items.isEmpty
-          ? const EmptyState(
-              icon: Icons.confirmation_number_outlined,
-              title: 'Belum ada penukaran',
-              description:
-                  'Voucher dan reward yang sudah kamu tukar akan muncul di sini.',
-            )
-          : ContentWidth(
-              maxWidth: 720,
-              child: ListView.separated(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                itemCount: items.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(height: AppSpacing.md),
-                itemBuilder: (_, i) => _RedemptionCard(redemption: items[i]),
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: store.refreshData,
+        child: items.isEmpty
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const [
+                  SizedBox(height: AppSpacing.xl),
+                  EmptyState(
+                    icon: Icons.confirmation_number_outlined,
+                    title: 'Belum ada penukaran',
+                    description:
+                        'Voucher dan reward yang sudah kamu tukar akan muncul di sini.',
+                  ),
+                ],
+              )
+            : ContentWidth(
+                maxWidth: 720,
+                child: ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  itemCount: items.length + (store.hasMoreRedemptions ? 1 : 0),
+                  separatorBuilder: (_, __) =>
+                      const SizedBox(height: AppSpacing.md),
+                  itemBuilder: (_, i) {
+                    if (i >= items.length) {
+                      return Center(
+                        child: store.isLoadingMoreRedemptions
+                            ? const CircularProgressIndicator()
+                            : OutlinedButton(
+                                onPressed: store.loadMoreRedemptions,
+                                child: const Text('Muat lebih banyak'),
+                              ),
+                      );
+                    }
+                    return _RedemptionCard(redemption: items[i]);
+                  },
+                ),
               ),
-            ),
+      ),
     );
   }
 }

@@ -7,6 +7,7 @@ import '../widgets/article_card.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
+import '../widgets/skeleton_card.dart';
 import 'article_detail_screen.dart';
 
 class ArticleScreen extends StatefulWidget {
@@ -93,34 +94,68 @@ class _ArticleScreenState extends State<ArticleScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(
-              child: items.isEmpty
-                  ? EmptyState(
-                      icon: Icons.search_off_rounded,
-                      title: 'Artikel tidak ditemukan',
-                      description: _search.text.trim().isEmpty
-                          ? 'Belum ada artikel untuk kategori ini.'
-                          : 'Coba kata kunci lain atau pilih kategori yang berbeda.',
-                    )
-                  : ListView.separated(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
+              child: store.isSyncing && items.isEmpty
+                  ? ListView(
                       padding: const EdgeInsets.all(AppSpacing.lg),
-                      itemCount: items.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: AppSpacing.md),
-                      itemBuilder: (_, i) {
-                        final a = items[i];
-                        return ArticleCard(
-                          article: a.toJson(),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  ArticleDetailScreen(article: a.toJson()),
+                      children: const [
+                        SkeletonCard(height: 100),
+                        SizedBox(height: AppSpacing.md),
+                        SkeletonCard(height: 100),
+                      ],
+                    )
+                  : RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: store.refreshData,
+                      child: items.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                const SizedBox(height: AppSpacing.xl),
+                                EmptyState(
+                                  icon: Icons.search_off_rounded,
+                                  title: 'Artikel tidak ditemukan',
+                                  description: _search.text.trim().isEmpty
+                                      ? 'Belum ada artikel untuk kategori ini.'
+                                      : 'Coba kata kunci lain atau pilih kategori yang berbeda.',
+                                ),
+                              ],
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding: const EdgeInsets.all(AppSpacing.lg),
+                              itemCount: items.length +
+                                  (store.hasMoreArticles ? 1 : 0),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: AppSpacing.md),
+                              itemBuilder: (_, i) {
+                                if (i >= items.length) {
+                                  return Center(
+                                    child: store.isLoadingMoreArticles
+                                        ? const CircularProgressIndicator()
+                                        : OutlinedButton(
+                                            onPressed: store.loadMoreArticles,
+                                            child: const Text(
+                                              'Muat lebih banyak',
+                                            ),
+                                          ),
+                                  );
+                                }
+                                final a = items[i];
+                                return ArticleCard(
+                                  article: a.toJson(),
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ArticleDetailScreen(
+                                        article: a.toJson(),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                        );
-                      },
                     ),
             ),
           ],

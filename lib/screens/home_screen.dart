@@ -10,6 +10,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/points_card.dart';
 import '../widgets/section_header.dart';
+import '../widgets/skeleton_card.dart';
 import '../widgets/stat_tile.dart';
 import 'upload_activity_screen.dart';
 import 'activity_detail_screen.dart';
@@ -149,8 +150,12 @@ class _HomeContentState extends State<_HomeContent> {
         : weight.toStringAsFixed(1);
 
     return SafeArea(
-      child: SingleChildScrollView(
-        child: ContentWidth(
+      child: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: store.refreshData,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ContentWidth(
           maxWidth: 720,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,43 +256,52 @@ class _HomeContentState extends State<_HomeContent> {
               const SizedBox(height: AppSpacing.sm),
               Padding(
                 padding: pad,
-                child: activities.isEmpty
-                    ? EmptyState(
-                        icon: Icons.eco_rounded,
-                        title: selectedCategory == null
-                            ? 'Belum ada aktivitas'
-                            : 'Belum ada aktivitas $selectedCategory',
-                        description: selectedCategory == null
-                            ? 'Upload aktivitas pertamamu untuk mulai mengumpulkan poin.'
-                            : 'Coba pilih kategori lain atau upload aktivitas baru.',
-                        actionLabel: 'Upload Aktivitas',
-                        onAction: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const UploadActivityScreen(),
-                          ),
-                        ),
-                      )
-                    : Column(
+                child: store.isSyncing && activities.isEmpty
+                    ? const Column(
                         children: [
-                          for (final a in activities)
-                            ActivityCard(
-                              activity: a.toJson(),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      ActivityDetailScreen(activity: a),
-                                ),
+                          SkeletonCard(height: 88),
+                          SizedBox(height: AppSpacing.md),
+                          SkeletonCard(height: 88),
+                        ],
+                      )
+                    : activities.isEmpty
+                        ? EmptyState(
+                            icon: Icons.eco_rounded,
+                            title: selectedCategory == null
+                                ? 'Belum ada aktivitas'
+                                : 'Belum ada aktivitas $selectedCategory',
+                            description: selectedCategory == null
+                                ? 'Upload aktivitas pertamamu untuk mulai mengumpulkan poin.'
+                                : 'Coba pilih kategori lain atau upload aktivitas baru.',
+                            actionLabel: 'Upload Aktivitas',
+                            onAction: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const UploadActivityScreen(),
                               ),
                             ),
-                        ],
-                      ),
+                          )
+                        : Column(
+                            children: [
+                              for (final a in activities)
+                                ActivityCard(
+                                  activity: a.toJson(),
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          ActivityDetailScreen(activity: a),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),
+      ),
       ),
     );
   }
