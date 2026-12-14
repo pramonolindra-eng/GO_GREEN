@@ -20,12 +20,12 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _idx = 0;
 
-  final _pages = const [
-    _HomeContent(),
-    ActivityHistoryScreen(),
-    RewardScreen(),
-    ArticleScreen(),
-    ProfileScreen(),
+  late final List<Widget> _pages = [
+    _HomeContent(onSeeAll: () => setState(() => _idx = 1)),
+    const ActivityHistoryScreen(),
+    const RewardScreen(),
+    const ArticleScreen(),
+    const ProfileScreen(),
   ];
 
   @override
@@ -53,7 +53,9 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _HomeContent extends StatelessWidget {
-  const _HomeContent();
+  const _HomeContent({required this.onSeeAll});
+
+  final VoidCallback onSeeAll;
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +213,7 @@ class _HomeContent extends StatelessWidget {
                     style: GoogleFonts.poppins(
                         fontWeight: FontWeight.w600, fontSize: 16)),
                 TextButton(
-                  onPressed: () {},
+                  onPressed: onSeeAll,
                   child: Text('Lihat Semua',
                       style: GoogleFonts.poppins(color: AppColors.primary)),
                 ),
