@@ -11,6 +11,7 @@ class AppSnackBar {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          behavior: SnackBarBehavior.fixed,
           backgroundColor: AppColors.primary,
           content: Row(
             children: [

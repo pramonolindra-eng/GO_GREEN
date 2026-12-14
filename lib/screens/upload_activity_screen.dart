@@ -1,7 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
+import '../data/categories.dart';
+import '../state/state.dart';
 import '../theme.dart';
-import '../data/dummy_data.dart';
+import '../utils/validators.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
@@ -18,12 +24,15 @@ class UploadActivityScreen extends StatefulWidget {
 }
 
 class _UploadActivityScreenState extends State<UploadActivityScreen> {
-  String _category = 'Plastik';
+  final _picker = ImagePicker();
   final _desc = TextEditingController();
-  bool _hasPhoto = false;
-  bool _isLoading = false;
 
-  final _categories = ['Plastik', 'Organik', 'Kertas', 'Elektronik', 'Logam'];
+  String _category = kActivityCategories.first.name;
+  Uint8List? _photoBytes;
+  String? _photoName;
+  bool _isPicking = false;
+  bool _isSubmitting = false;
+  String? _descError;
 
   @override
   void dispose() {
@@ -31,117 +40,228 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
     super.dispose();
   }
 
-  /// Estimasi diambil dari poin aktivitas contoh di DummyData (bukan angka baru).
-  int? get _estimatedPoints {
-    for (final a in DummyData.activities) {
-      if (a['category'] == _category) return a['points'] as int;
+  bool get _canUseCamera =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<void> _chooseSource() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_canUseCamera)
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Ambil dari kamera'),
+                onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+              ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih dari galeri'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+    await _pickPhoto(source);
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    setState(() => _isPicking = true);
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 80,
+      );
+
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+
+      setState(() {
+        _photoBytes = bytes;
+        _photoName = file.name;
+      });
+    } on PlatformException catch (error) {
+      _showMessage(
+        'Gagal mengambil foto: ${error.message ?? error.code}',
+        isError: true,
+      );
+    } catch (_) {
+      _showMessage('Foto tidak bisa dibuka. Coba lagi.', isError: true);
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
     }
-    return null;
+  }
+
+  void _clearPhoto() {
+    setState(() {
+      _photoBytes = null;
+      _photoName = null;
+    });
   }
 
   Future<void> _submit() async {
-    setState(() => _isLoading = true);
-    // TODO(logic): kirim aktivitas ke server; delay ini hanya simulasi loading.
-    await Future.delayed(const Duration(milliseconds: 700));
+    if (_isSubmitting) return;
+
+    final error = Validators.activityDescription(_desc.text);
+    setState(() => _descError = error);
+    if (error != null) return;
+
+    setState(() => _isSubmitting = true);
+
+    // Simulasi unggah; nanti diganti pemanggilan API (lihat docs/backend).
+    await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
+
+    context.read<AppStore>().addActivity(
+          category: _category,
+          description: _desc.text,
+          photoUrl: _photoName,
+        );
+
+    setState(() => _isSubmitting = false);
     AppSnackBar.success(context, 'Aktivitas terkirim!');
     Navigator.pop(context);
   }
 
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.fixed,
+          content: Text(message),
+          backgroundColor: isError ? AppColors.dangerDark : AppColors.primary,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Tutup',
-          icon: const Icon(Icons.close_rounded),
-          onPressed: () => Navigator.pop(context),
+    final hasPhoto = _photoBytes != null;
+
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Tutup',
+            icon: const Icon(Icons.close_rounded),
+            onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+          ),
+          title: const Text('Upload Aktivitas'),
         ),
-        title: const Text('Upload Aktivitas'),
-      ),
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: ContentWidth(
-          maxWidth: 600,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _photoArea(),
-              const SizedBox(height: AppSpacing.xl),
-              Text('Kategori Sampah', style: AppText.h3),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  for (final c in _categories)
-                    AppChoiceChip(
-                      label: c,
-                      icon: AppIcons.category(c),
-                      selected: c == _category,
-                      onSelected: () => setState(() => _category = c),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              AppTextField(
-                label: 'Deskripsi',
-                hint: 'Ceritakan kegiatanmu...',
-                controller: _desc,
-                maxLines: 4,
-                maxLength: 200,
-                keyboardType: TextInputType.multiline,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              _pointsInfo(),
-              const SizedBox(height: AppSpacing.lg),
-            ],
+        body: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: ContentWidth(
+            maxWidth: 600,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _photoArea(hasPhoto),
+                const SizedBox(height: AppSpacing.xl),
+                Text('Kategori Sampah', style: AppText.h3),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final c in kActivityCategories)
+                      AppChoiceChip(
+                        label: c.name,
+                        icon: AppIcons.category(c.name),
+                        selected: c.name == _category,
+                        onSelected: () {
+                          if (_isSubmitting) return;
+                          setState(() => _category = c.name);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                AppTextField(
+                  label: 'Deskripsi',
+                  hint: 'Ceritakan kegiatanmu...',
+                  controller: _desc,
+                  enabled: !_isSubmitting,
+                  errorText: _descError,
+                  maxLines: 4,
+                  maxLength: Validators.activityDescriptionMax,
+                  keyboardType: TextInputType.multiline,
+                  onChanged: (value) {
+                    if (_descError == null) return;
+                    setState(
+                      () => _descError = Validators.activityDescription(value),
+                    );
+                  },
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                _pointsInfo(),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+            ),
           ),
         ),
-      ),
-      bottomNavigationBar: StickyActionBar(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppButton(
-              label: 'Kirim Aktivitas',
-              icon: Icons.send_rounded,
-              isLoading: _isLoading,
-              onPressed: _hasPhoto ? _submit : null,
-            ),
-            if (!_hasPhoto)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Text(
-                  'Tambahkan foto bukti untuk mengirim aktivitas.',
-                  textAlign: TextAlign.center,
-                  style: AppText.caption,
-                ),
+        bottomNavigationBar: StickyActionBar(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppButton(
+                label: 'Kirim Aktivitas',
+                icon: Icons.send_rounded,
+                isLoading: _isSubmitting,
+                onPressed: hasPhoto ? _submit : null,
               ),
-          ],
+              if (!hasPhoto)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    'Tambahkan foto bukti untuk mengirim aktivitas.',
+                    textAlign: TextAlign.center,
+                    style: AppText.caption,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _photoArea() {
+  Widget _photoArea(bool hasPhoto) {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: AspectRatio(
           aspectRatio: 4 / 3,
           child: Material(
-            color: _hasPhoto ? const Color(0xFFE6EBE6) : AppColors.surface,
+            color: hasPhoto ? const Color(0xFFE6EBE6) : AppColors.surface,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: AppRadius.lgAll,
               side: const BorderSide(color: AppColors.primaryLight, width: 2),
             ),
             child: InkWell(
-              // TODO(logic): buka kamera / galeri (image picker).
-              onTap: _hasPhoto ? null : () => setState(() => _hasPhoto = true),
-              child: _hasPhoto ? _photoFilled() : _photoEmpty(),
+              onTap: (_isSubmitting || hasPhoto || _isPicking)
+                  ? null
+                  : _chooseSource,
+              child: _isPicking
+                  ? const Center(child: CircularProgressIndicator())
+                  : hasPhoto
+                      ? _photoFilled()
+                      : _photoEmpty(),
             ),
           ),
         ),
@@ -195,15 +315,12 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
 
   Widget _photoFilled() {
     return Stack(
+      fit: StackFit.expand,
       children: [
-        const Center(
-          child: ExcludeSemantics(
-            child: Icon(
-              Icons.image_rounded,
-              size: 96,
-              color: Color(0xFF9AA39A),
-            ),
-          ),
+        Image.memory(
+          _photoBytes!,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
         ),
         Positioned(
           left: AppSpacing.md,
@@ -238,20 +355,56 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
           ),
         ),
         Positioned(
-          right: AppSpacing.md,
-          bottom: AppSpacing.md,
-          child: ElevatedButton.icon(
-            // TODO(logic): pilih foto pengganti.
-            onPressed: () => setState(() => _hasPhoto = false),
-            icon: const Icon(Icons.sync_rounded, size: 18),
-            label: const Text('Ganti Foto'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.sm,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  Colors.black.withValues(alpha: 0.55),
+                ],
               ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.image_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    _photoName ?? 'Foto siap diupload',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(color: Colors.white),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Ganti foto',
+                  onPressed: _isSubmitting ? null : _chooseSource,
+                  icon: const Icon(Icons.sync_rounded, color: Colors.white),
+                ),
+                IconButton(
+                  tooltip: 'Hapus foto',
+                  onPressed: _isSubmitting ? null : _clearPhoto,
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -260,7 +413,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
   }
 
   Widget _pointsInfo() {
-    final points = _estimatedPoints;
+    final points = categoryByName(_category).estimatedPoints;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -288,9 +441,7 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
                       ),
                     ),
                     Text(
-                      points == null
-                          ? 'Ditentukan saat verifikasi'
-                          : '+$points poin',
+                      '+$points poin',
                       style: AppText.number(
                         size: 16,
                         color: AppColors.primaryDark,
