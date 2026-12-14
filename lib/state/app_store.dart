@@ -64,6 +64,21 @@ class AppStore extends ChangeNotifier {
   List<Activity> recentActivities([int limit = 3]) =>
       activities.take(limit).toList();
 
+  /// Filter aktivitas berdasarkan status dan kata kunci.
+  List<Activity> filterActivities({
+    ActivityStatus? status,
+    String query = '',
+  }) {
+    final q = query.trim().toLowerCase();
+    return List.unmodifiable(_activities.where((a) {
+      final matchesStatus = status == null || a.status == status;
+      final matchesQuery = q.isEmpty ||
+          a.category.toLowerCase().contains(q) ||
+          a.description.toLowerCase().contains(q);
+      return matchesStatus && matchesQuery;
+    }));
+  }
+
   List<Activity> searchActivities(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return activities;

@@ -2,40 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
+import '../models/models.dart';
 import '../state/state.dart';
 import '../widgets/activity_card.dart';
 
-class ActivityHistoryScreen extends StatelessWidget {
+class ActivityHistoryScreen extends StatefulWidget {
   const ActivityHistoryScreen({super.key});
+
+  @override
+  State<ActivityHistoryScreen> createState() => _ActivityHistoryScreenState();
+}
+
+class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
+  ActivityStatus? _filter;
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AppStore>();
-    final activities = store.activities;
+    final activities = store.filterActivities(status: _filter);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Riwayat Aktivitas')),
       body: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             color: Colors.white,
             child: Row(
               children: [
-                Expanded(child: _tab('Semua', '${activities.length}')),
-                Expanded(child: _tab('Verified', '${store.verifiedCount}')),
-                Expanded(child: _tab('Pending', '${store.pendingCount}')),
+                _tab(null, 'Semua', store.activities.length),
+                _tab(ActivityStatus.verified, 'Verified', store.verifiedCount),
+                _tab(ActivityStatus.pending, 'Pending', store.pendingCount),
+                _tab(ActivityStatus.rejected, 'Ditolak', store.rejectedCount),
               ],
             ),
           ),
           Expanded(
             child: activities.isEmpty
-                ? Center(
-                    child: Text(
-                      'Belum ada aktivitas.',
-                      style: GoogleFonts.poppins(color: AppColors.textGrey),
-                    ),
-                  )
+                ? _emptyState()
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: activities.length,
@@ -48,18 +52,62 @@ class ActivityHistoryScreen extends StatelessWidget {
     );
   }
 
-  Widget _tab(String label, String count) {
-    return Column(
-      children: [
-        Text(count,
-            style: GoogleFonts.poppins(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary)),
-        Text(label,
-            style:
-                GoogleFonts.poppins(fontSize: 12, color: AppColors.textGrey)),
-      ],
+  Widget _tab(ActivityStatus? status, String label, int count) {
+    final selected = _filter == status;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _filter = status),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary.withValues(alpha: 0.12)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Text('$count',
+                  style: GoogleFonts.poppins(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color:
+                          selected ? AppColors.primary : AppColors.textDark)),
+              Text(label,
+                  style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      color:
+                          selected ? AppColors.primary : AppColors.textGrey)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.history_toggle_off,
+                size: 56, color: AppColors.textGrey.withValues(alpha: 0.6)),
+            const SizedBox(height: 12),
+            Text(
+              _filter == null
+                  ? 'Belum ada aktivitas.'
+                  : 'Belum ada aktivitas ${_filter == ActivityStatus.verified ? 'terverifikasi' : _filter == ActivityStatus.pending ? 'yang menunggu' : 'yang ditolak'}.',
+              textAlign: TextAlign.center,
+              style:
+                  GoogleFonts.poppins(fontSize: 14, color: AppColors.textGrey),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

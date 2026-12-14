@@ -23,6 +23,23 @@ void main() {
       expect(store.activitiesByStatus(ActivityStatus.verified), hasLength(3));
       expect(store.activitiesByStatus(null), hasLength(5));
       expect(store.searchActivities('plastik'), isNotEmpty);
+      expect(
+        store.filterActivities(status: ActivityStatus.verified),
+        hasLength(3),
+      );
+      expect(
+        store.filterActivities(
+          status: ActivityStatus.verified,
+          query: 'plastik',
+        ),
+        isNotEmpty,
+      );
+      expect(
+        store.filterActivities(query: 'tidak-ada-kata-ini'),
+        isEmpty,
+      );
+      expect(store.filterActivities(status: ActivityStatus.rejected),
+          hasLength(1));
       expect(store.searchArticles('kompos'), hasLength(1));
       expect(store.articlesByCategory('Tips'), hasLength(2));
       expect(store.articlesByCategory('Semua'), hasLength(4));
