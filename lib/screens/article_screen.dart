@@ -53,7 +53,7 @@ class ArticleScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryLight.withOpacity(0.2),
+                            color: AppColors.primaryLight.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(a['category'],

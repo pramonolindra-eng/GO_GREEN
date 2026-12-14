@@ -46,12 +46,12 @@ class _SplashScreenState extends State<SplashScreen> {
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
                       blurRadius: 20,
                     ),
                   ],
                 ),
-                child: const Text('🌱', style: TextStyle(fontSize: 72)),
+                child: const Text('ðŸŒ±', style: TextStyle(fontSize: 72)),
               ),
               const SizedBox(height: 24),
               Text(

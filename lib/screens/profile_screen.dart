@@ -23,7 +23,7 @@ class ProfileScreen extends StatelessWidget {
                   const CircleAvatar(
                     radius: 44,
                     backgroundColor: AppColors.primaryLight,
-                    child: Text('👤', style: TextStyle(fontSize: 44)),
+                    child: Text('ðŸ‘¤', style: TextStyle(fontSize: 44)),
                   ),
                   const SizedBox(height: 12),
                   Text(DummyData.userName,
@@ -37,10 +37,10 @@ class ProfileScreen extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withOpacity(0.15),
+                      color: AppColors.accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text('🏆 ${DummyData.userLevel}',
+                    child: Text('ðŸ† ${DummyData.userLevel}',
                         style: GoogleFonts.poppins(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
