@@ -65,6 +65,7 @@ class AppStore extends ChangeNotifier {
   String? _token;
   bool _isAuthenticated;
   bool _isSyncing = false;
+  String? _lastError;
   Set<String> _readNotificationIds = {};
 
   PaginationMeta? _activitiesMeta;
@@ -85,6 +86,13 @@ class AppStore extends ChangeNotifier {
   bool get isAuthenticated => _isAuthenticated;
   bool get isSyncing => _isSyncing;
   String? get token => _token;
+
+  /// Pesan error terakhir dari sinkronisasi/pagination, untuk feedback UI.
+  String? get lastError => _lastError;
+
+  void clearLastError() {
+    _lastError = null;
+  }
 
   bool get hasMoreActivities => _activitiesMeta?.hasMore ?? false;
   bool get hasMoreRewards => _rewardsMeta?.hasMore ?? false;
@@ -384,53 +392,83 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Menyegarkan seluruh data dari API.
+  ///
+  /// Tiap bagian dimuat terpisah supaya satu endpoint yang gagal tidak
+  /// membatalkan data lain. Pesan error terakhir tersedia di [lastError].
   Future<void> refreshAll() async {
     if (!useLiveApi || _api == null) return;
     _isSyncing = true;
+    _lastError = null;
     notifyListeners();
     try {
-      final dashboard = await _api!.fetchDashboard();
-      _user = dashboard.user;
-      await _storage.writeUser(_user);
-
-      final results = await Future.wait([
-        _api!.fetchActivities(),
-        _api!.fetchRewards(),
-        _api!.fetchArticles(),
-        _api!.fetchRedemptions(),
-        _api!.fetchNotifications(),
+      await Future.wait([
+        _guard(_loadDashboard),
+        _guard(_loadActivities),
+        _guard(_loadRewards),
+        _guard(_loadArticles),
+        _guard(_loadRedemptions),
+        _guard(_loadNotifications),
       ]);
-
-      final actPage = results[0] as PaginatedList<Activity>;
-      final rewardPage = results[1] as PaginatedList<Reward>;
-      final articlePage = results[2] as PaginatedList<Article>;
-      final redemptionPage = results[3] as PaginatedList<Redemption>;
-      final notifList = results[4] as List<NotificationItem>;
-
-      _activitiesMeta = actPage.meta;
-      _rewardsMeta = rewardPage.meta;
-      _articlesMeta = articlePage.meta;
-      _redemptionsMeta = redemptionPage.meta;
-
-      _activities
-        ..clear()
-        ..addAll(actPage.items);
-      _rewards
-        ..clear()
-        ..addAll(rewardPage.items);
-      _articles
-        ..clear()
-        ..addAll(articlePage.items);
-      _redemptions
-        ..clear()
-        ..addAll(redemptionPage.items);
-      _notifications
-        ..clear()
-        ..addAll(notifList);
     } finally {
       _isSyncing = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _guard(Future<void> Function() task) async {
+    try {
+      await task();
+    } on ApiException catch (e) {
+      _lastError ??= e.message;
+    } catch (_) {
+      _lastError ??= 'Sebagian data gagal dimuat. Coba lagi.';
+    }
+  }
+
+  Future<void> _loadDashboard() async {
+    final dashboard = await _api!.fetchDashboard();
+    _user = dashboard.user;
+    await _storage.writeUser(_user);
+  }
+
+  Future<void> _loadActivities() async {
+    final page = await _api!.fetchActivities();
+    _activitiesMeta = page.meta;
+    _activities
+      ..clear()
+      ..addAll(page.items);
+  }
+
+  Future<void> _loadRewards() async {
+    final page = await _api!.fetchRewards();
+    _rewardsMeta = page.meta;
+    _rewards
+      ..clear()
+      ..addAll(page.items);
+  }
+
+  Future<void> _loadArticles() async {
+    final page = await _api!.fetchArticles();
+    _articlesMeta = page.meta;
+    _articles
+      ..clear()
+      ..addAll(page.items);
+  }
+
+  Future<void> _loadRedemptions() async {
+    final page = await _api!.fetchRedemptions();
+    _redemptionsMeta = page.meta;
+    _redemptions
+      ..clear()
+      ..addAll(page.items);
+  }
+
+  Future<void> _loadNotifications() async {
+    final items = await _api!.fetchNotifications();
+    _notifications
+      ..clear()
+      ..addAll(items);
   }
 
   Future<void> loadMoreActivities() async {
@@ -441,12 +479,17 @@ class AppStore extends ChangeNotifier {
       return;
     }
     _isLoadingMoreActivities = true;
+    _lastError = null;
     notifyListeners();
     try {
       final nextPage = (_activitiesMeta?.currentPage ?? 1) + 1;
       final res = await _api!.fetchActivities(page: nextPage);
       _activitiesMeta = res.meta;
       _activities.addAll(res.items);
+    } on ApiException catch (e) {
+      _lastError = e.message;
+    } catch (_) {
+      _lastError = 'Gagal memuat aktivitas berikutnya. Coba lagi.';
     } finally {
       _isLoadingMoreActivities = false;
       notifyListeners();
@@ -461,12 +504,17 @@ class AppStore extends ChangeNotifier {
       return;
     }
     _isLoadingMoreRewards = true;
+    _lastError = null;
     notifyListeners();
     try {
       final nextPage = (_rewardsMeta?.currentPage ?? 1) + 1;
       final res = await _api!.fetchRewards(page: nextPage);
       _rewardsMeta = res.meta;
       _rewards.addAll(res.items);
+    } on ApiException catch (e) {
+      _lastError = e.message;
+    } catch (_) {
+      _lastError = 'Gagal memuat reward berikutnya. Coba lagi.';
     } finally {
       _isLoadingMoreRewards = false;
       notifyListeners();
@@ -481,12 +529,17 @@ class AppStore extends ChangeNotifier {
       return;
     }
     _isLoadingMoreArticles = true;
+    _lastError = null;
     notifyListeners();
     try {
       final nextPage = (_articlesMeta?.currentPage ?? 1) + 1;
       final res = await _api!.fetchArticles(page: nextPage);
       _articlesMeta = res.meta;
       _articles.addAll(res.items);
+    } on ApiException catch (e) {
+      _lastError = e.message;
+    } catch (_) {
+      _lastError = 'Gagal memuat artikel berikutnya. Coba lagi.';
     } finally {
       _isLoadingMoreArticles = false;
       notifyListeners();
@@ -501,12 +554,17 @@ class AppStore extends ChangeNotifier {
       return;
     }
     _isLoadingMoreRedemptions = true;
+    _lastError = null;
     notifyListeners();
     try {
       final nextPage = (_redemptionsMeta?.currentPage ?? 1) + 1;
       final res = await _api!.fetchRedemptions(page: nextPage);
       _redemptionsMeta = res.meta;
       _redemptions.addAll(res.items);
+    } on ApiException catch (e) {
+      _lastError = e.message;
+    } catch (_) {
+      _lastError = 'Gagal memuat riwayat berikutnya. Coba lagi.';
     } finally {
       _isLoadingMoreRedemptions = false;
       notifyListeners();
@@ -738,10 +796,7 @@ class AppStore extends ChangeNotifier {
     _articles[index] = current.copyWith(isBookmarked: nextValue);
     notifyListeners();
 
-    final ids = _articles
-        .where((a) => a.isBookmarked)
-        .map((a) => a.id)
-        .toSet();
+    final ids = _articles.where((a) => a.isBookmarked).map((a) => a.id).toSet();
     await _storage.writeBookmarkedArticleIds(ids);
 
     if (useLiveApi && _api != null) {
@@ -755,10 +810,8 @@ class AppStore extends ChangeNotifier {
         // Kembalikan state jika gagal sinkron ke API.
         _articles[index] = current;
         notifyListeners();
-        final reverted = _articles
-            .where((a) => a.isBookmarked)
-            .map((a) => a.id)
-            .toSet();
+        final reverted =
+            _articles.where((a) => a.isBookmarked).map((a) => a.id).toSet();
         await _storage.writeBookmarkedArticleIds(reverted);
         rethrow;
       }
@@ -839,15 +892,25 @@ class AppStore extends ChangeNotifier {
   Future<void> _clearLocalAuth() async {
     _token = null;
     _isAuthenticated = false;
+    _lastError = null;
+    _readNotificationIds = {};
+    _notifications.clear();
+    for (var i = 0; i < _articles.length; i++) {
+      if (_articles[i].isBookmarked) {
+        _articles[i] = _articles[i].copyWith(isBookmarked: false);
+      }
+    }
     await _storage.clearSession();
+    await _storage.writeBookmarkedArticleIds({});
+    await _storage.writeReadNotificationIds({});
   }
 
   void _applyBookmarkedIds(Set<String> ids) {
-    if (ids.isEmpty) return;
     for (var i = 0; i < _articles.length; i++) {
       final a = _articles[i];
-      if (ids.contains(a.id) != a.isBookmarked) {
-        _articles[i] = a.copyWith(isBookmarked: ids.contains(a.id));
+      final shouldBookmark = ids.contains(a.id);
+      if (shouldBookmark != a.isBookmarked) {
+        _articles[i] = a.copyWith(isBookmarked: shouldBookmark);
       }
     }
   }

@@ -8,6 +8,7 @@ import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/skeleton_card.dart';
+import '../utils/store_feedback.dart';
 import 'article_detail_screen.dart';
 
 class ArticleScreen extends StatefulWidget {
@@ -105,7 +106,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     )
                   : RefreshIndicator(
                       color: AppColors.primary,
-                      onRefresh: store.refreshData,
+                      onRefresh: () => runStoreActionWithFeedback(
+                        context,
+                        store,
+                        store.refreshData,
+                      ),
                       child: items.isEmpty
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
@@ -135,7 +140,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                                     child: store.isLoadingMoreArticles
                                         ? const CircularProgressIndicator()
                                         : OutlinedButton(
-                                            onPressed: store.loadMoreArticles,
+                                            onPressed: () =>
+                                                runStoreActionWithFeedback(
+                                              context,
+                                              store,
+                                              store.loadMoreArticles,
+                                            ),
                                             child: const Text(
                                               'Muat lebih banyak',
                                             ),

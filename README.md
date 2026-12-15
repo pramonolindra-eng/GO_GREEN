@@ -17,7 +17,7 @@ Aplikasi mobile Flutter untuk mendorong kebiasaan ramah lingkungan melalui penca
 - **Flutter / Dart** (`>=3.0.0 <4.0.0`)
 - **State Management**: `provider` (`AppStore` berbasis `ChangeNotifier`)
 - **HTTP Client**: `http` (`ApiClient`, `GoGreenApi`, `ApiException`)
-- **Persistensi Lokal**: `shared_preferences` (`SessionStorage`)
+- **Persistensi Lokal**: `shared_preferences` (profil, bookmark, notifikasi) + `flutter_secure_storage` (token auth)
 - **Media & UI**: `image_picker`, `google_fonts`
 
 ## Cara Menjalankan
@@ -30,6 +30,8 @@ Tanpa server backend, aplikasi otomatis memakai `SeedData` dan menyimpan sesi, p
 flutter pub get
 flutter run
 ```
+
+Di mode demo, login menerima email dan password apa pun yang valid (password minimal 6 karakter).
 
 ### 2. Mode Live API (Laravel Backend)
 
@@ -47,6 +49,8 @@ flutter run --dart-define=USE_LIVE_API=true
 # Atau tentukan base URL custom (misalnya HP fisik dalam 1 WiFi)
 flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000/api
 ```
+
+Catatan development: Android debug/profile mengizinkan HTTP lokal (`usesCleartextTraffic`) dan iOS mengizinkan local networking. Untuk build release gunakan HTTPS.
 
 ## Pengujian & Analisis
 
