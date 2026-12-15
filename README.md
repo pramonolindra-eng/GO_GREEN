@@ -35,7 +35,7 @@ Di mode demo, login menerima email dan password apa pun yang valid (password min
 
 ### 2. Mode Live API (Laravel Backend)
 
-Backend sudah tersedia di `C:\laragon\www\go-green-api` (Laravel 13 + Sanctum + MySQL `go_green`).
+Backend sudah tersedia di folder [`backend/`](backend/) pada repo ini (Laravel 13 + Sanctum + MySQL `go_green`).
 Panduan setup/run ada di [docs/backend/README.md](docs/backend/README.md), kontrak lengkap di:
 
 - [docs/backend/api-contract.md](docs/backend/api-contract.md)
@@ -46,7 +46,7 @@ Akun demo backend: `rawr@gmail.com` / `password`.
 Jalankan backend:
 
 ```powershell
-cd C:\laragon\www\go-green-api
+cd backend
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 

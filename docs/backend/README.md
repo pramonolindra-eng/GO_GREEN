@@ -1,6 +1,6 @@
 # Backend — Laravel + Laragon (Go Green API)
 
-Backend **sudah diimplementasikan** di `C:\laragon\www\go-green-api`.
+Backend **sudah diimplementasikan** di folder [`backend/`](../../backend) pada repo ini.
 Dokumen ini menjelaskan cara menjalankan, akun demo, dan status kontrak.
 
 - Kontrak endpoint: [api-contract.md](./api-contract.md)
@@ -23,7 +23,7 @@ Dokumen ini menjelaskan cara menjalankan, akun demo, dan status kontrak.
 ## 2. Setup singkat
 
 ```powershell
-cd C:\laragon\www\go-green-api
+cd backend
 composer install
 copy .env.example .env
 php artisan key:generate
