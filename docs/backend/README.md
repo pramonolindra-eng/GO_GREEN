@@ -1,188 +1,137 @@
 # Backend — Laravel + Laragon (Go Green API)
 
-Dokumen ini jadi acuan backend. Client Flutter **tidak** memanggil API dulu sampai branch `feat/api-layer` dikerjakan, tapi kontraknya sudah dikunci di [api-contract.md](./api-contract.md).
+Backend **sudah diimplementasikan** di `C:\laragon\www\go-green-api`.
+Dokumen ini menjelaskan cara menjalankan, akun demo, dan status kontrak.
 
-## 1. Prasyarat
+- Kontrak endpoint: [api-contract.md](./api-contract.md)
+- Skema database: [schema.md](./schema.md)
 
-| Kebutuhan | Versi minimum |
+## 1. Stack & prasyarat
+
+| Kebutuhan | Versi |
 |---|---|
-| Laragon (Full) | PHP **8.2+**, MySQL 8 / MariaDB 10.6 |
+| PHP | **>= 8.4.1** |
+| Laravel | 13.x |
+| Auth | Laravel Sanctum (Bearer token) |
+| Database | MySQL 8 — `go_green` (Laragon) |
 | Composer | 2.x |
-| Git | 2.x |
 
-Cek di terminal Laragon:
+> Laragon di mesin ini memakai MySQL 8.4 dan PHP 8.3. Karena Laravel 13
+> membutuhkan PHP >= 8.4.1, jalankan `artisan` dengan PHP Herd 8.5 yang ada di
+> PATH, atau tambahkan PHP 8.4+ ke Laragon.
 
-```powershell
-php -v
-composer -V
-mysql --version
-```
-
-## 2. Buat project
+## 2. Setup singkat
 
 ```powershell
-cd C:\laragon\www
-composer create-project laravel/laravel go-green-api
-cd go-green-api
-```
-
-> Pakai Laravel versi stabil terbaru yang di-install Composer (12/13). Semua perintah di bawah kompatibel.
-
-## 3. Database
-
-1. Buka Laragon → **Database** (HeidiSQL/phpMyAdmin).
-2. Buat database: `go_green` (utf8mb4_general_ci).
-
-Edit `.env`:
-
-```env
-APP_NAME="Go Green API"
-APP_URL=http://go-green-api.test
-
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=go_green
-DB_USERNAME=root
-DB_PASSWORD=
-```
-
-Lalu:
-
-```powershell
+cd C:\laragon\www\go-green-api
+composer install
+copy .env.example .env
 php artisan key:generate
-php artisan migrate
+php artisan migrate --seed
 php artisan storage:link
+php artisan serve --host=0.0.0.0 --port=8000
 ```
 
-## 4. API + Auth (Sanctum)
+Database dibuat sekali:
 
-```powershell
-php artisan install:api
+```sql
+CREATE DATABASE go_green CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Perintah ini memasang Sanctum + `routes/api.php` dan menambahkan `HasApiTokens` siap dipakai di model `User`.
+## 3. Akun demo & data awal
 
-Token-based auth (mobile Flutter):
+| Email | Password |
+|---|---|
+| `rawr@gmail.com` | `password` |
 
-```php
-// login
-$token = $user->createToken('mobile')->plainTextToken;
-```
+Seeder menghasilkan: 1.250 poin, level **Eco Warrior**, 5 aktivitas
+(3 verified, 1 pending, 1 rejected), 6 reward, 4 artikel, dan 2 notifikasi.
+Data mengikuti `lib/data/dummy_data.dart` di repo aplikasi.
 
-Semua route privat pakai middleware `auth:sanctum`.
+## 4. Status implementasi
 
-## 5. Struktur folder yang disarankan
+| Area | Endpoint | Status |
+|---|---|---|
+| Health | `GET /api/health` | ✅ |
+| Auth | register, login, me, logout, forgot/reset password | ✅ |
+| Dashboard | `GET /api/dashboard` | ✅ |
+| Aktivitas | list/filter/search, upload multipart, detail | ✅ |
+| Reward | list/filter, detail, redeem | ✅ |
+| Riwayat | `GET /api/redemptions` | ✅ |
+| Artikel | list/search/filter, detail, bookmark/unbookmark | ✅ |
+| Profil | update profil, ganti password | ✅ |
+| Notifikasi | list, tandai dibaca | ✅ |
+| Pagination | semua list (`per_page` maks 100) | ✅ |
+| Ledger poin | `point_transactions` + transaksi redeem | ✅ |
+| Test | 34 feature test + Pint | ✅ |
+
+Semua route privat memakai middleware `auth:sanctum`.
+
+## 5. Struktur aktual
 
 ```
 app/
-  Http/
-    Controllers/Api/V1/
-      AuthController.php
-      DashboardController.php
-      ActivityController.php
-      RewardController.php
-      RedemptionController.php
-      ArticleController.php
-      ProfileController.php
-      NotificationController.php
-    Requests/
-      LoginRequest.php
-      StoreActivityRequest.php
-      RedeemRewardRequest.php
-      UpdateProfileRequest.php
-    Resources/
-      UserResource.php
-      ActivityResource.php
-      RewardResource.php
-      ArticleResource.php
-      RedemptionResource.php
-  Models/
-    User.php Activity.php Category.php Reward.php Redemption.php
-    Article.php Bookmark.php Notification.php PointTransaction.php
+  Http/Controllers/Api/V1/
+    AuthController.php DashboardController.php ActivityController.php
+    RewardController.php RedemptionController.php ArticleController.php
+    ProfileController.php NotificationController.php HealthController.php
+  Http/Resources/        # bentuk JSON sesuai kontrak
   Services/
-    PointService.php        # tambah/kurangi poin + ledger
-    RedemptionService.php   # transaksi redeem, guard stok & poin
-routes/
-  api.php
+    PointService.php       # perubahan poin + ledger
+    RedemptionService.php  # transaksi redeem, guard stok & poin
+  Support/
+    ApiResponse.php        # envelope sukses + pagination
+    DateLabel.php          # label tanggal Indonesia
+  Notifications/
+    ResetPasswordNotification.php  # email berisi kode reset
+routes/api.php
+database/seeders/         # category, reward, article, demo user
+tests/Feature/            # test kontrak per area
 ```
 
-## 6. Model + migration
+Catatan: notifikasi aplikasi memakai tabel `app_notifications` agar tidak
+bentrok dengan tabel `notifications` bawaan Laravel (dipakai reset password).
 
-```powershell
-php artisan make:model Category -m
-php artisan make:model Activity -m
-php artisan make:model Reward -m
-php artisan make:model Redemption -m
-php artisan make:model Article -m
-php artisan make:model Bookmark -m
-php artisan make:model Notification -m
-php artisan make:model PointTransaction -m
-```
-
-Detail kolom ada di [schema.md](./schema.md).
-
-## 7. Seeder (biar data = DummyData sekarang)
-
-Buat seeder agar aplikasi Flutter langsung punya data yang sama:
-
-```powershell
-php artisan make:seeder CategorySeeder
-php artisan make:seeder RewardSeeder
-php artisan make:seeder ArticleSeeder
-php artisan make:seeder ActivitySeeder
-php artisan db:seed
-```
-
-Isi seeder mengikuti `lib/data/dummy_data.dart` (5 aktivitas, 6 reward, 4 artikel).
-
-## 8. Menjalankan
-
-**Opsi A — virtual host Laragon (paling mudah):**
-
-```
-http://go-green-api.test/api/health
-```
-
-**Opsi B — artisan serve (untuk device fisik):**
+## 6. Menjalankan & base URL
 
 ```powershell
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 
-Base URL dari sisi Flutter:
-
-| Target | Base URL |
+| Target Flutter | Base URL |
 |---|---|
-| Web / Windows | `http://go-green-api.test/api` atau `http://127.0.0.1:8000/api` |
+| Web / Windows | `http://127.0.0.1:8000/api` |
 | Android emulator | `http://10.0.2.2:8000/api` |
-| HP fisik (1 WiFi) | `http://<IP-LAN-PC>:8000/api` (cek `ipconfig`) |
+| HP fisik (1 WiFi) | `http://<IP-LAN-PC>:8000/api` |
 | iOS simulator | `http://127.0.0.1:8000/api` |
 
 Catatan:
 - Jangan pakai `localhost` di Android emulator.
-- Untuk `php artisan serve` di HP fisik, izinkan port 8000 di Windows Firewall.
-- CORS hanya perlu kalau target build **web**.
+- `--host=0.0.0.0` wajib untuk akses dari emulator/HP.
+- `photo_url` mengikuti host request, jadi otomatis cocok dengan base URL app.
+- CORS sudah aktif (`*` untuk development).
 
-## 9. Konvensi response (dipakai Flutter)
+## 7. Reset password
+
+Kode reset dikirim lewat email. Pada development `MAIL_MAILER=log`, jadi kode
+bisa dibaca di `storage/logs/laravel.log`. Masukkan kode tersebut di layar
+**Lupa/Reset Password** aplikasi.
+
+## 8. Konvensi response
 
 Sukses:
 
 ```json
-{ "success": true, "message": "OK", "data": { } }
+{ "success": true, "message": "OK", "data": {} }
 ```
 
-Gagal validasi (422):
+Validasi (422):
 
 ```json
-{
-  "success": false,
-  "message": "Data tidak valid.",
-  "errors": { "photo": ["Foto wajib diisi."] }
-}
+{ "success": false, "message": "Data tidak valid.", "errors": { "photo": ["..."] } }
 ```
 
-Gagal bisnis (409 / 403):
+Bisnis (409/403):
 
 ```json
 { "success": false, "message": "Poin tidak cukup." }
@@ -193,18 +142,14 @@ Paginated:
 ```json
 {
   "success": true,
-  "data": [ ],
+  "data": [],
   "meta": { "current_page": 1, "per_page": 20, "total": 42, "last_page": 3 }
 }
 ```
 
-## 10. Checklist backend selesai
+## 9. Test & style
 
-- [ ] `GET /api/health` mengembalikan 200
-- [ ] Login/register mengembalikan token
-- [ ] Endpoint dashboard mengembalikan poin, level, statistik, 3 aktivitas terbaru
-- [ ] Upload aktivitas multipart menyimpan foto ke `storage/app/public/activities` dan mengembalikan `photo_url`
-- [ ] Redeem memotong poin + stok dalam satu DB transaction dan menolak double redeem
-- [ ] Semua list punya pagination
-- [ ] Seeder mengisi data yang sama dengan `DummyData`
-- [ ] `php artisan test` untuk minimal: login, upload, redeem
+```powershell
+php artisan test
+php vendor/bin/pint --test
+```

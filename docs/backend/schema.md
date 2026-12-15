@@ -10,7 +10,7 @@ users 1─n activities n─1 categories
 users 1─n redemptions n─1 rewards
 users 1─n point_transactions
 users 1─n bookmarks n─1 articles
-users 1─n notifications
+users 1─n app_notifications
 ```
 
 ## Tabel
@@ -103,7 +103,12 @@ Index: `(category, published_at)`, fulltext `title` + `content` (opsional).
 | article_id | foreignId | cascade |
 | timestamps | | unique(`user_id`,`article_id`) |
 
-### `notifications`
+### `app_notifications`
+
+Tabel internal ini dipakai endpoint `/api/notifications`. Namanya sengaja
+berbeda dari tabel `notifications` bawaan Laravel agar tidak bentrok dengan
+sistem reset password/email.
+
 | Kolom | Tipe | Catatan |
 |---|---|---|
 | id | bigIncrements | |
