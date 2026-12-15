@@ -1,7 +1,7 @@
 # Rencana Branch & Pembagian Kerja
 
 Repositori aplikasi: `pramonolindra-eng/GO_GREEN`
-Backend: repo terpisah `go-green-api` (Laravel + Laragon)
+Backend: folder `backend/` dalam repo ini (Laravel + Laragon)
 
 ## Konvensi
 
@@ -26,7 +26,7 @@ Aturan:
 |---|---|---|
 | **Aku (fitur/app)** | state, model, validasi, navigasi, integrasi API, test | `feat/...`, `refactor/...`, `fix/...` |
 | **AI UI** | tampilan saja (snapshot `docs/ui-handoff/`) | hasil masuk ke `ui/redesign-v1` |
-| **Backend (Laravel)** | endpoint, DB, auth, storage | repo `go-green-api` |
+| **Backend (Laravel)** | endpoint, DB, auth, storage | folder `backend/` |
 
 Batas file:
 
@@ -110,7 +110,7 @@ Batas file:
 | **M6** | `ui/redesign-v1` + `refactor/ui-integration` | tampilan final | ✅ |
 | **M7** | `chore/app-icon-splash`, `chore/ci`, test | siap rilis/demo | ✅ |
 
-Backend Laravel (`go-green-api`) sudah mengimplementasikan seluruh kontrak:
+Backend Laravel (`backend/`) sudah mengimplementasikan seluruh kontrak:
 auth Sanctum, dashboard, aktivitas + upload, reward/redeem, artikel/bookmark,
 profil, notifikasi, seeder demo, dan 34 feature test.
 
