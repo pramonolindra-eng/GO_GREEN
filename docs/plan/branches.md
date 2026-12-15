@@ -99,16 +99,20 @@ Batas file:
 
 ## Milestone
 
-| Milestone | Isi | Hasil yang bisa dilihat |
-|---|---|---|
-| **M0** | `chore/lints-ci`, `refactor/models`, `chore/state-management` | data hidup di memory (poin & riwayat bisa berubah) |
-| **M1** | `feat/upload-*` | upload → riwayat & poin bertambah (lokal) |
-| **M2** | `feat/history-*`, `feat/reward-redeem-logic` | filter riwayat + tukar reward benar-benar memotong poin |
-| **M3** | `feat/auth-*` + backend auth | login nyata + sesi bertahan |
-| **M4** | `feat/api-layer` + endpoint dashboard/activities/rewards | data dari MySQL, bukan dummy |
-| **M5** | `feat/home-*`, `feat/article-*`, `feat/profile-*` | semua tombol berfungsi |
-| **M6** | `ui/redesign-v1` + `refactor/ui-integration` | tampilan final |
-| **M7** | `chore/app-icon-splash`, `chore/ci`, test | siap rilis/demo |
+| Milestone | Isi | Hasil yang bisa dilihat | Status |
+|---|---|---|---|
+| **M0** | `chore/lints-ci`, `refactor/models`, `chore/state-management` | data hidup di memory (poin & riwayat bisa berubah) | ✅ |
+| **M1** | `feat/upload-*` | upload → riwayat & poin bertambah (lokal) | ✅ |
+| **M2** | `feat/history-*`, `feat/reward-redeem-logic` | filter riwayat + tukar reward benar-benar memotong poin | ✅ |
+| **M3** | `feat/auth-*` + backend auth | login nyata + sesi bertahan | ✅ |
+| **M4** | `feat/api-layer` + endpoint dashboard/activities/rewards | data dari MySQL, bukan dummy | ✅ |
+| **M5** | `feat/home-*`, `feat/article-*`, `feat/profile-*` | semua tombol berfungsi | ✅ |
+| **M6** | `ui/redesign-v1` + `refactor/ui-integration` | tampilan final | ✅ |
+| **M7** | `chore/app-icon-splash`, `chore/ci`, test | siap rilis/demo | ✅ |
+
+Backend Laravel (`go-green-api`) sudah mengimplementasikan seluruh kontrak:
+auth Sanctum, dashboard, aktivitas + upload, reward/redeem, artikel/bookmark,
+profil, notifikasi, seeder demo, dan 34 feature test.
 
 ## Urutan PR yang disarankan
 
