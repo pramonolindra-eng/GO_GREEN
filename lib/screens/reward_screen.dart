@@ -9,6 +9,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/reward_card.dart';
 import '../widgets/skeleton_card.dart';
+import '../utils/store_feedback.dart';
 import 'redemption_history_screen.dart';
 import 'reward_detail_screen.dart';
 
@@ -76,7 +77,11 @@ class _RewardScreenState extends State<RewardScreen> {
       ),
       body: RefreshIndicator(
         color: AppColors.primary,
-        onRefresh: store.refreshData,
+        onRefresh: () => runStoreActionWithFeedback(
+          context,
+          store,
+          store.refreshData,
+        ),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           child: ContentWidth(
@@ -86,7 +91,8 @@ class _RewardScreenState extends State<RewardScreen> {
               children: [
                 const SizedBox(height: AppSpacing.lg),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                   child: _BalanceCard(points: store.points),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -109,7 +115,8 @@ class _RewardScreenState extends State<RewardScreen> {
                   )
                 else if (items.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                     child: EmptyState(
                       icon: Icons.card_giftcard_rounded,
                       title: _filter == 1
@@ -142,7 +149,11 @@ class _RewardScreenState extends State<RewardScreen> {
                         child: store.isLoadingMoreRewards
                             ? const CircularProgressIndicator()
                             : OutlinedButton(
-                                onPressed: store.loadMoreRewards,
+                                onPressed: () => runStoreActionWithFeedback(
+                                  context,
+                                  store,
+                                  store.loadMoreRewards,
+                                ),
                                 child: const Text('Muat lebih banyak'),
                               ),
                       ),

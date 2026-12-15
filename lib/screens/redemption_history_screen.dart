@@ -9,6 +9,7 @@ import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
+import '../utils/store_feedback.dart';
 
 class RedemptionHistoryScreen extends StatelessWidget {
   const RedemptionHistoryScreen({super.key});
@@ -22,7 +23,11 @@ class RedemptionHistoryScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Riwayat Penukaran')),
       body: RefreshIndicator(
         color: AppColors.primary,
-        onRefresh: store.refreshData,
+        onRefresh: () => runStoreActionWithFeedback(
+          context,
+          store,
+          store.refreshData,
+        ),
         child: items.isEmpty
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -50,7 +55,11 @@ class RedemptionHistoryScreen extends StatelessWidget {
                         child: store.isLoadingMoreRedemptions
                             ? const CircularProgressIndicator()
                             : OutlinedButton(
-                                onPressed: store.loadMoreRedemptions,
+                                onPressed: () => runStoreActionWithFeedback(
+                                  context,
+                                  store,
+                                  store.loadMoreRedemptions,
+                                ),
                                 child: const Text('Muat lebih banyak'),
                               ),
                       );

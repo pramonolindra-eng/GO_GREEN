@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/models.dart';
@@ -24,9 +25,14 @@ abstract class SessionStorage {
   Future<void> clearSession();
 }
 
-/// Implementasi [SessionStorage] berbasis [SharedPreferences].
+/// Implementasi [SessionStorage]: token disimpan di secure storage,
+/// data non-sensitif (user, bookmark, notifikasi) di [SharedPreferences].
+///
+/// Jika secure storage tidak tersedia (mis. web tanpa secure context),
+/// token otomatis jatuh kembali ke [SharedPreferences].
 class PrefsSessionStorage implements SessionStorage {
-  PrefsSessionStorage(this._prefs);
+  PrefsSessionStorage(this._prefs, {FlutterSecureStorage? secure})
+      : _secure = secure ?? const FlutterSecureStorage();
 
   static const _keyToken = 'auth_token';
   static const _keyLoggedIn = 'is_logged_in';
@@ -35,6 +41,7 @@ class PrefsSessionStorage implements SessionStorage {
   static const _keyReadNotifications = 'read_notification_ids';
 
   final SharedPreferences _prefs;
+  final FlutterSecureStorage _secure;
 
   static Future<PrefsSessionStorage> create() async {
     final prefs = await SharedPreferences.getInstance();
@@ -42,13 +49,42 @@ class PrefsSessionStorage implements SessionStorage {
   }
 
   @override
-  Future<String?> readToken() async => _prefs.getString(_keyToken);
+  Future<String?> readToken() async {
+    final legacy = _prefs.getString(_keyToken);
+    try {
+      final secured = await _secure.read(key: _keyToken);
+      if (secured != null && secured.isNotEmpty) {
+        if (legacy != null) await _prefs.remove(_keyToken);
+        return secured;
+      }
+    } catch (_) {
+      return legacy;
+    }
+
+    // Migrasi token lama yang masih tersimpan plaintext.
+    if (legacy == null || legacy.isEmpty) return null;
+    try {
+      await _secure.write(key: _keyToken, value: legacy);
+      await _prefs.remove(_keyToken);
+    } catch (_) {
+      // Biarkan token lama terpakai bila secure storage gagal.
+    }
+    return legacy;
+  }
 
   @override
   Future<void> writeToken(String? token) async {
     if (token == null || token.isEmpty) {
+      try {
+        await _secure.delete(key: _keyToken);
+      } catch (_) {}
       await _prefs.remove(_keyToken);
-    } else {
+      return;
+    }
+    try {
+      await _secure.write(key: _keyToken, value: token);
+      await _prefs.remove(_keyToken);
+    } catch (_) {
       await _prefs.setString(_keyToken, token);
     }
   }
@@ -108,6 +144,9 @@ class PrefsSessionStorage implements SessionStorage {
 
   @override
   Future<void> clearSession() async {
+    try {
+      await _secure.delete(key: _keyToken);
+    } catch (_) {}
     await _prefs.remove(_keyToken);
     await _prefs.remove(_keyLoggedIn);
     await _prefs.remove(_keyUser);

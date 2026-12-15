@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Development only: izinkan HTTP lokal ke Laragon (10.0.2.2 / IP LAN).
+         Jangan aktifkan cleartext di build release; gunakan HTTPS. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

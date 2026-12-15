@@ -9,6 +9,7 @@ import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/skeleton_card.dart';
+import '../utils/store_feedback.dart';
 import 'activity_detail_screen.dart';
 
 class ActivityHistoryScreen extends StatefulWidget {
@@ -89,7 +90,11 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                   )
                 : RefreshIndicator(
                     color: AppColors.primary,
-                    onRefresh: store.refreshData,
+                    onRefresh: () => runStoreActionWithFeedback(
+                      context,
+                      store,
+                      store.refreshData,
+                    ),
                     child: items.isEmpty
                         ? ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
@@ -127,8 +132,12 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                                       child: store.isLoadingMoreActivities
                                           ? const CircularProgressIndicator()
                                           : OutlinedButton(
-                                              onPressed:
-                                                  store.loadMoreActivities,
+                                              onPressed: () =>
+                                                  runStoreActionWithFeedback(
+                                                context,
+                                                store,
+                                                store.loadMoreActivities,
+                                              ),
                                               child: const Text(
                                                 'Muat lebih banyak',
                                               ),

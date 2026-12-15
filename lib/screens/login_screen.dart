@@ -130,6 +130,38 @@ class _LoginScreenState extends State<LoginScreen> {
                 Text('Selamat Datang!', textAlign: TextAlign.left, style: AppText.h1.copyWith(fontSize: 25)),
                 const SizedBox(height: AppSpacing.xs),
                 Text('Masuk dan lanjutkan langkah kecilmu untuk bumi.', textAlign: TextAlign.left, style: AppText.body.copyWith(color: AppColors.textSecondary)),
+                if (!context.read<AppStore>().useLiveApi) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryContainer,
+                      borderRadius: AppRadius.mdAll,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 18,
+                          color: AppColors.primaryDark,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Mode demo: masuk dengan email dan password apa pun (min. 6 karakter).',
+                            style: AppText.caption.copyWith(
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.xxl),
                 AppTextField(
                   label: 'Email',

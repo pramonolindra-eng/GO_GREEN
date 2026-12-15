@@ -12,6 +12,7 @@ import '../widgets/points_card.dart';
 import '../widgets/section_header.dart';
 import '../widgets/skeleton_card.dart';
 import '../widgets/stat_tile.dart';
+import '../utils/store_feedback.dart';
 import 'upload_activity_screen.dart';
 import 'activity_detail_screen.dart';
 import 'activity_history_screen.dart';
@@ -152,7 +153,11 @@ class _HomeContentState extends State<_HomeContent> {
     return SafeArea(
       child: RefreshIndicator(
         color: AppColors.primary,
-        onRefresh: store.refreshData,
+        onRefresh: () => runStoreActionWithFeedback(
+          context,
+          store,
+          store.refreshData,
+        ),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           child: ContentWidth(
