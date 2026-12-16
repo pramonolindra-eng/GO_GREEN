@@ -48,6 +48,17 @@ void main() {
     expect(find.text('Ambil Foto dengan Kamera'), findsOneWidget);
     expect(find.textContaining('Galeri'), findsNothing);
     expect(find.text('Kirim untuk Analisis Otomatis'), findsOneWidget);
+    expect(find.text('Kategori Sampah'), findsOneWidget);
+    expect(find.text('Deskripsi'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Ajukan Sampah')).dy,
+      lessThan(
+          tester.getTopLeft(find.text('Kirim untuk Analisis Otomatis')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Kirim untuk Analisis Otomatis')).dy,
+      greaterThan(1000),
+    );
   });
   testWidgets('ActivityDetailScreen menampilkan alasan penolakan jika ditolak',
       (tester) async {

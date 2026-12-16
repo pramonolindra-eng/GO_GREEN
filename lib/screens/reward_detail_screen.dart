@@ -109,62 +109,83 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Reward')),
-      body: SingleChildScrollView(
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _cover(reward),
-            ContentWidth(
-              maxWidth: 640,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.sm, AppSpacing.xs, AppSpacing.lg, AppSpacing.xs),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                  Expanded(child: Text('Detail Reward', style: AppText.h1)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(reward.title, style: AppText.h1),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.inventory_2_outlined,
-                          size: 16,
-                          color: AppColors.textSecondary,
+                    _cover(reward),
+                    ContentWidth(
+                      maxWidth: 640,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(reward.title, style: AppText.h1),
+                            const SizedBox(height: AppSpacing.sm),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.inventory_2_outlined,
+                                  size: 16,
+                                  color: AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  'Stok: ${reward.stock}',
+                                  style: AppText.caption.copyWith(fontSize: 13),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            _priceCard(reward.points),
+                            const SizedBox(height: AppSpacing.xl),
+                            Text('Deskripsi', style: AppText.h3),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              reward.description,
+                              style: AppText.body.copyWith(height: 1.6),
+                            ),
+                            const SizedBox(height: AppSpacing.xl),
+                            _affordCard(
+                              canRedeem: canRedeem,
+                              outOfStock: outOfStock,
+                              shortfall: shortfall,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          'Stok: ${reward.stock}',
-                          style: AppText.caption.copyWith(fontSize: 13),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _priceCard(reward.points),
-                    const SizedBox(height: AppSpacing.xl),
-                    Text('Deskripsi', style: AppText.h3),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      reward.description,
-                      style: AppText.body.copyWith(height: 1.6),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    _affordCard(
-                      canRedeem: canRedeem,
-                      outOfStock: outOfStock,
-                      shortfall: shortfall,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
+            StickyActionBar(
+              child: AppButton(
+                label: label,
+                icon: canRedeem ? Icons.redeem_rounded : null,
+                onPressed: canRedeem ? () => _confirm(reward) : null,
+              ),
+            ),
           ],
-        ),
-      ),
-      bottomNavigationBar: StickyActionBar(
-        child: AppButton(
-          label: label,
-          icon: canRedeem ? Icons.redeem_rounded : null,
-          onPressed: canRedeem ? () => _confirm(reward) : null,
         ),
       ),
     );
@@ -245,7 +266,8 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
     } else if (canRedeem) {
       message = 'Poin kamu cukup untuk tukar reward ini!';
     } else {
-      message = 'Poin kamu kurang ${AppFormat.number(shortfall)} untuk tukar reward ini.';
+      message =
+          'Poin kamu kurang ${AppFormat.number(shortfall)} untuk tukar reward ini.';
     }
 
     return Container(

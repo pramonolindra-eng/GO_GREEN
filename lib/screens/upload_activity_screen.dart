@@ -222,96 +222,126 @@ class _UploadActivityScreenState extends State<UploadActivityScreen> {
     return PopScope(
       canPop: !_isSubmitting,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Ajukan Sampah')),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: ContentWidth(
-              maxWidth: 600,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _photoArea(),
-                  const SizedBox(height: AppSpacing.md),
-                  SizedBox(
-                      width: double.infinity,
-                      child: AppButton(
-                        label: hasPhoto
-                            ? 'Ambil Ulang'
-                            : 'Ambil Foto dengan Kamera',
-                        icon: Icons.photo_camera_outlined,
-                        variant: AppButtonVariant.secondary,
-                        isLoading: _isCapturing,
-                        onPressed:
-                            _isSubmitting || _isCapturing || _camera == null
-                                ? null
-                                : (hasPhoto ? _retake : _capture),
-                      )),
-                  const SizedBox(height: AppSpacing.xl),
-                  Text('Kategori Sampah', style: AppText.h3),
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm, AppSpacing.xs, AppSpacing.lg, AppSpacing.xs),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Kembali',
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    Expanded(child: Text('Ajukan Sampah', style: AppText.h1)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: ContentWidth(
+                    maxWidth: 600,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (final category in categories)
-                          AppChoiceChip(
-                              label: category.name,
-                              icon: AppIcons.category(category.name),
-                              selected: category.name == _category,
-                              onSelected: () {
-                                if (!_isSubmitting) {
-                                  setState(() => _category = category.name);
-                                }
-                              }),
-                      ]),
-                  const SizedBox(height: AppSpacing.xl),
-                  AppTextField(
-                      label: 'Perkiraan Berat (kg) - Opsional',
-                      hint: 'Contoh: 1.5',
-                      controller: _weight,
-                      enabled: !_isSubmitting,
-                      errorText: _weightError,
-                      prefixIcon: Icons.scale_rounded,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      onChanged: (value) {
-                        if (_weightError != null) {
-                          setState(
-                              () => _weightError = Validators.weightKg(value));
-                        }
-                      }),
-                  const SizedBox(height: AppSpacing.lg),
-                  AppTextField(
-                      label: 'Deskripsi',
-                      hint: 'Ceritakan kegiatanmu...',
-                      controller: _desc,
-                      enabled: !_isSubmitting,
-                      errorText: _descError,
-                      maxLines: 4,
-                      maxLength: Validators.activityDescriptionMax,
-                      keyboardType: TextInputType.multiline,
-                      onChanged: (value) {
-                        if (_descError != null) {
-                          setState(() => _descError =
-                              Validators.activityDescription(value));
-                        }
-                      }),
-                  const SizedBox(height: AppSpacing.lg),
-                  _pointsInfo(_category == null
-                      ? 0
-                      : categories
-                          .firstWhere((c) => c.name == _category)
-                          .estimatedPoints),
-                ],
-              )),
+                        _photoArea(),
+                        const SizedBox(height: AppSpacing.md),
+                        SizedBox(
+                          width: double.infinity,
+                          child: AppButton(
+                            label: hasPhoto
+                                ? 'Ambil Ulang'
+                                : 'Ambil Foto dengan Kamera',
+                            icon: Icons.photo_camera_outlined,
+                            variant: AppButtonVariant.secondary,
+                            isLoading: _isCapturing,
+                            onPressed:
+                                _isSubmitting || _isCapturing || _camera == null
+                                    ? null
+                                    : (hasPhoto ? _retake : _capture),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        Text('Kategori Sampah', style: AppText.h3),
+                        const SizedBox(height: AppSpacing.md),
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            for (final category in categories)
+                              AppChoiceChip(
+                                label: category.name,
+                                icon: AppIcons.category(category.name),
+                                selected: category.name == _category,
+                                onSelected: () {
+                                  if (!_isSubmitting) {
+                                    setState(() => _category = category.name);
+                                  }
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        AppTextField(
+                          label: 'Perkiraan Berat (kg) - Opsional',
+                          hint: 'Contoh: 1.5',
+                          controller: _weight,
+                          enabled: !_isSubmitting,
+                          errorText: _weightError,
+                          prefixIcon: Icons.scale_rounded,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          onChanged: (value) {
+                            if (_weightError != null) {
+                              setState(() =>
+                                  _weightError = Validators.weightKg(value));
+                            }
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        AppTextField(
+                          label: 'Deskripsi',
+                          hint: 'Ceritakan kegiatanmu...',
+                          controller: _desc,
+                          enabled: !_isSubmitting,
+                          errorText: _descError,
+                          maxLines: 4,
+                          maxLength: Validators.activityDescriptionMax,
+                          keyboardType: TextInputType.multiline,
+                          onChanged: (value) {
+                            if (_descError != null) {
+                              setState(() => _descError =
+                                  Validators.activityDescription(value));
+                            }
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _pointsInfo(_category == null
+                            ? 0
+                            : categories
+                                .firstWhere((c) => c.name == _category)
+                                .estimatedPoints),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              StickyActionBar(
+                child: AppButton(
+                  label: 'Kirim untuk Analisis Otomatis',
+                  icon: Icons.send_rounded,
+                  isLoading: _isSubmitting,
+                  onPressed: hasPhoto && _category != null ? _submit : null,
+                ),
+              ),
+            ],
+          ),
         ),
-        bottomNavigationBar: StickyActionBar(
-            child: AppButton(
-          label: 'Kirim untuk Analisis Otomatis',
-          icon: Icons.send_rounded,
-          isLoading: _isSubmitting,
-          onPressed: hasPhoto && _category != null ? _submit : null,
-        )),
       ),
     );
   }

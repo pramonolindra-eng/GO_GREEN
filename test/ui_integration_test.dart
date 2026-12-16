@@ -49,6 +49,12 @@ void main() {
 
   testWidgets('reward bisa ditukar lewat UI dan saldo berkurang',
       (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
     final store = AppStore.seeded();
     final before = store.points;
     await tester.pumpWidget(wrap(store, const RewardScreen()));
@@ -59,6 +65,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Detail Reward'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Tukar Sekarang')).dy,
+      greaterThan(1000),
+    );
     await tester.tap(find.text('Tukar Sekarang'));
     await tester.pumpAndSettle();
 
@@ -189,8 +199,7 @@ void main() {
     expect(store.redemptions.first.pointsSpent, 500);
   });
 
-  testWidgets('home aman di layar 360dp dengan textScale 1.3',
-      (tester) async {
+  testWidgets('home aman di layar 360dp dengan textScale 1.3', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
