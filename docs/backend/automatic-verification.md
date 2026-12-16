@@ -1,4 +1,4 @@
-﻿# Go Green V1.0 — Verifikasi Otomatis
+# Go Green V1.0 — Verifikasi Otomatis
 
 ## Workflow pengajuan
 
@@ -37,6 +37,8 @@ cd ml_service
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+# Untuk menjalankan test service:
+# pip install -r requirements-dev.txt
 uvicorn app.main:app --host 0.0.0.0 --port 9000
 ```
 
