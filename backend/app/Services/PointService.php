@@ -8,9 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class PointService
 {
-    /**
-     * Terapkan perubahan saldo poin + catat ledger.
-     */
     public function apply(
         User $user,
         int $amount,
@@ -18,10 +15,7 @@ class PointService
         ?Model $reference = null,
         ?string $description = null,
     ): void {
-        $user->forceFill([
-            'points' => (int) $user->points + $amount,
-        ])->save();
-
+        $user->forceFill(['points' => (int) $user->points + $amount])->save();
         $user->pointTransactions()->create([
             'amount' => $amount,
             'type' => $type,
@@ -29,7 +23,6 @@ class PointService
             'reference_id' => $reference?->getKey(),
             'description' => $description,
         ]);
-
         $this->syncLevel($user);
     }
 
@@ -39,33 +32,34 @@ class PointService
         ?Model $reference = null,
         ?string $description = null,
     ): void {
+        if ($reference !== null && PointTransaction::query()
+            ->where('user_id', $user->id)
+            ->where('type', 'activity_credit')
+            ->where('reference_type', $reference->getMorphClass())
+            ->where('reference_id', $reference->getKey())
+            ->exists()) {
+            return;
+        }
+
         $this->apply($user, $amount, 'activity_credit', $reference, $description);
     }
 
     public function syncLevel(User $user): void
     {
-        $user->forceFill([
-            'level' => self::levelFor((int) $user->points),
-        ])->save();
+        $user->forceFill(['level' => self::levelFor((int) $user->points)])->save();
     }
 
     public static function levelFor(int $points): string
     {
-        if ($points >= 1000) {
-            return 'Eco Warrior';
-        }
-
-        if ($points >= 500) {
-            return 'Penjaga Bumi';
-        }
-
-        return 'Pemula';
+        return match (true) {
+            $points >= 1000 => 'Eco Warrior',
+            $points >= 500 => 'Penjaga Bumi',
+            default => 'Pemula',
+        };
     }
 
     public function ledgerBalance(User $user): int
     {
-        return (int) PointTransaction::query()
-            ->where('user_id', $user->id)
-            ->sum('amount');
+        return (int) PointTransaction::query()->where('user_id', $user->id)->sum('amount');
     }
 }

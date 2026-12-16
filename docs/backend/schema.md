@@ -1,4 +1,4 @@
-# Skema Database — Go Green v1
+# Skema Database â€” Go Green v1
 
 MySQL 8 / MariaDB 10.6, charset `utf8mb4`.
 Saldo poin disimpan di `users.points` (cache) **dan** dicatat di `point_transactions` (ledger/audit).
@@ -6,11 +6,11 @@ Saldo poin disimpan di `users.points` (cache) **dan** dicatat di `point_transact
 ## Ringkasan relasi
 
 ```
-users 1─n activities n─1 categories
-users 1─n redemptions n─1 rewards
-users 1─n point_transactions
-users 1─n bookmarks n─1 articles
-users 1─n app_notifications
+users 1â”€n activities nâ”€1 categories
+users 1â”€n redemptions nâ”€1 rewards
+users 1â”€n point_transactions
+users 1â”€n bookmarks nâ”€1 articles
+users 1â”€n app_notifications
 ```
 
 ## Tabel
@@ -23,7 +23,7 @@ users 1─n app_notifications
 | email | string | unique |
 | password | string | hashed |
 | points | integer | default 0, cache saldo |
-| level | string(30) | default `Pemula`; `Eco Warrior` jika poin ≥ 1000 |
+| level | string(30) | default `Pemula`; `Eco Warrior` jika poin â‰¥ 1000 |
 | total_weight_kg | decimal(8,2) | default 0, dari aktivitas verified |
 | avatar_path | string nullable | |
 | email_verified_at | timestamp nullable | |
@@ -43,8 +43,8 @@ users 1─n app_notifications
 | Kolom | Tipe | Catatan |
 |---|---|---|
 | id | bigIncrements | |
-| user_id | foreignId | → users, `cascadeOnDelete` |
-| category_id | foreignId | → categories, `restrictOnDelete` |
+| user_id | foreignId | â†’ users, `cascadeOnDelete` |
+| category_id | foreignId | â†’ categories, `restrictOnDelete` |
 | description | text | |
 | weight_kg | decimal(8,2) nullable | |
 | photo_path | string | `activities/{user_id}/xxx.jpg` |
@@ -71,8 +71,8 @@ Index: `(user_id, status, created_at)`.
 | Kolom | Tipe | Catatan |
 |---|---|---|
 | id | bigIncrements | |
-| user_id | foreignId | → users, cascade |
-| reward_id | foreignId | → rewards, restrict |
+| user_id | foreignId | â†’ users, cascade |
+| reward_id | foreignId | â†’ rewards, restrict |
 | points_spent | integer | snapshot harga saat tukar |
 | status | enum(`completed`,`cancelled`) | default `completed` |
 | code | string(20) | unique, mis. `GG-8F2K1` |
@@ -157,7 +157,7 @@ Schema::create('activities', function (Blueprint $table) {
 2. Setiap perubahan **wajib** lewat `PointService` dan menulis baris `point_transactions`.
 3. `PointService::recalculate($user)` bisa dipakai untuk audit:
    `SUM(point_transactions.amount) == users.points`.
-4. Saat aktivitas diverifikasi: `points` aktivitas ditetapkan final → `credit` → `users.points += points` → `total_weight_kg += weight_kg`.
+4. Saat aktivitas diverifikasi: `points` aktivitas ditetapkan final â†’ `credit` â†’ `users.points += points` â†’ `total_weight_kg += weight_kg`.
 5. Saat redeem: cek saldo **di dalam transaksi**, lalu `debit`.
 
 ## Seeder = data DummyData
@@ -169,3 +169,7 @@ Schema::create('activities', function (Blueprint $table) {
 | articles | 4 | `DummyData.articles` |
 | activities | 5 | `DummyData.activities` (1 user demo) |
 | users | 1 | `Fernando Kinansyah / rawr@gmail.com`, password `password` |
+
+## Ekstensi schema verifikasi otomatis V1.0
+
+Migration baru memperluas `activities.status` menjadi status otomatis (`processing`, `approved`, `rejected`, `resubmit_required`, `failed`) dan menambah metadata capture/GPS, hash duplikat SHA-256 dan perceptual, hasil ML, serta versi model. `point_transactions` mendapat unique key idempotensi untuk satu referensi kredit. Detail kolom dan migrasi data status lama ada di [automatic-verification.md](./automatic-verification.md).

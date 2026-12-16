@@ -16,11 +16,9 @@ class ActivityCard extends StatelessWidget {
     final points = activity['points'] as int;
     final tint = AppIcons.categoryColor(category);
 
-    final pointsColor = switch (status) {
-      'verified' => AppColors.primary,
-      'pending' => AppColors.warningText,
-      _ => AppColors.textSecondary,
-    };
+    final pointsColor = status == 'approved' || status == 'verified'
+        ? AppColors.primary
+        : AppColors.textSecondary;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -48,8 +46,8 @@ class ActivityCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: ExcludeSemantics(
-                    child:
-                        Icon(AppIcons.category(category), color: tint, size: 26),
+                    child: Icon(AppIcons.category(category),
+                        color: tint, size: 26),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),

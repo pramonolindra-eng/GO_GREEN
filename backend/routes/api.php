@@ -14,15 +14,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', HealthController::class);
 
 Route::prefix('auth')->group(function (): void {
-    Route::post('/register', [AuthController::class, 'register'])
-        ->middleware('throttle:10,1');
-    Route::post('/login', [AuthController::class, 'login'])
-        ->middleware('throttle:5,1');
-    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])
-        ->middleware('throttle:5,1');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])
-        ->middleware('throttle:5,1');
-
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -31,23 +26,17 @@ Route::prefix('auth')->group(function (): void {
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/dashboard', DashboardController::class);
-
-    Route::apiResource('activities', ActivityController::class)
-        ->only(['index', 'store', 'show']);
-
-    Route::apiResource('rewards', RewardController::class)
-        ->only(['index', 'show']);
+    Route::get('/categories', [ActivityController::class, 'categories']);
+    Route::apiResource('activities', ActivityController::class)->only(['index', 'store', 'show']);
+    Route::apiResource('rewards', RewardController::class)->only(['index', 'show']);
     Route::post('/rewards/{reward}/redeem', [RewardController::class, 'redeem']);
     Route::get('/redemptions', [RedemptionController::class, 'index']);
-
     Route::get('/articles', [ArticleController::class, 'index']);
     Route::get('/articles/{article}', [ArticleController::class, 'show']);
     Route::post('/articles/{article}/bookmark', [ArticleController::class, 'bookmark']);
     Route::delete('/articles/{article}/bookmark', [ArticleController::class, 'unbookmark']);
-
     Route::patch('/profile', [ProfileController::class, 'update']);
     Route::patch('/profile/password', [ProfileController::class, 'password']);
-
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
 });

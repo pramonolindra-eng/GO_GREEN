@@ -1,3 +1,4 @@
+import '../../data/categories.dart';
 import '../../models/models.dart';
 import 'api_client.dart';
 
@@ -194,13 +195,18 @@ class GoGreenApi {
 
   // -------------------------------------------------------------- activities
 
+  Future<List<ActivityCategory>> fetchActivityCategories() async {
+    final response = await client.get('/categories');
+    return _asList(response.data).map(ActivityCategory.fromJson).toList();
+  }
+
   Future<PaginatedList<Activity>> fetchActivities({
     ActivityStatus? status,
     String? search,
     int page = 1,
     int perPage = 20,
   }) async {
-    final res = await client.get(
+    final response = await client.get(
       '/activities',
       query: {
         if (status != null) 'status': status.value,
@@ -210,8 +216,8 @@ class GoGreenApi {
       },
     );
     return PaginatedList(
-      items: _asList(res.data).map(Activity.fromJson).toList(),
-      meta: res.meta,
+      items: _asList(response.data).map(Activity.fromJson).toList(),
+      meta: response.meta,
     );
   }
 
@@ -220,27 +226,36 @@ class GoGreenApi {
     required String filename,
     required String categoryId,
     required String description,
+    required DateTime capturedAt,
+    required double latitude,
+    required double longitude,
+    required double locationAccuracyM,
+    required DateTime locationCapturedAt,
     double? weightKg,
   }) async {
-    final res = await client.postMultipart(
+    final response = await client.postMultipart(
       '/activities',
       fields: {
         'category_id': categoryId,
         'description': description.trim(),
+        'captured_at': capturedAt.toUtc().toIso8601String(),
+        'latitude': latitude.toString(),
+        'longitude': longitude.toString(),
+        'location_accuracy_m': locationAccuracyM.toString(),
+        'location_captured_at': locationCapturedAt.toUtc().toIso8601String(),
         if (weightKg != null) 'weight_kg': weightKg.toString(),
       },
       fileField: 'photo',
       fileBytes: photoBytes,
       filename: filename,
     );
-    return Activity.fromJson(_asMap(res.data));
+    return Activity.fromJson(_asMap(response.data));
   }
 
   Future<Activity> fetchActivity(String id) async {
-    final res = await client.get('/activities/$id');
-    return Activity.fromJson(_asMap(res.data));
+    final response = await client.get('/activities/$id');
+    return Activity.fromJson(_asMap(response.data));
   }
-
   // ----------------------------------------------------------------- rewards
 
   Future<PaginatedList<Reward>> fetchRewards({

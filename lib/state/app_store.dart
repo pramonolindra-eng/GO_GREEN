@@ -22,6 +22,7 @@ class AppStore extends ChangeNotifier {
     List<Article>? articles,
     List<Redemption>? redemptions,
     List<NotificationItem>? notifications,
+    List<ActivityCategory>? categories,
     GoGreenApi? api,
     SessionStorage? storage,
     bool? useLiveApi,
@@ -32,6 +33,7 @@ class AppStore extends ChangeNotifier {
         _articles = List.of(articles ?? SeedData.articles()),
         _redemptions = List.of(redemptions ?? const []),
         _notifications = List.of(notifications ?? const []),
+        _activityCategories = List.of(categories ?? kActivityCategories),
         _api = api,
         _storage = storage ?? MemorySessionStorage(),
         useLiveApi = useLiveApi ?? (api != null && ApiConfig.useLiveApi),
@@ -61,6 +63,7 @@ class AppStore extends ChangeNotifier {
   final List<Article> _articles;
   final List<Redemption> _redemptions;
   final List<NotificationItem> _notifications;
+  List<ActivityCategory> _activityCategories;
 
   String? _token;
   bool _isAuthenticated;
@@ -90,6 +93,19 @@ class AppStore extends ChangeNotifier {
   /// Pesan error terakhir dari sinkronisasi/pagination, untuk feedback UI.
   String? get lastError => _lastError;
 
+  Future<void> loadActivityCategories() async {
+    if (!useLiveApi || _api == null) return;
+    try {
+      final categories = await _api!.fetchActivityCategories();
+      if (categories.isNotEmpty) _activityCategories = categories;
+    } on ApiException catch (error) {
+      _lastError = error.message;
+    } catch (_) {
+      _lastError = 'Gagal memuat kategori pengajuan.';
+    }
+    notifyListeners();
+  }
+
   void clearLastError() {
     _lastError = null;
   }
@@ -106,6 +122,8 @@ class AppStore extends ChangeNotifier {
 
   /// Aktivitas terbaru lebih dulu.
   List<Activity> get activities => List.unmodifiable(_activities);
+  List<ActivityCategory> get activityCategories =>
+      List.unmodifiable(_activityCategories);
 
   List<Reward> get rewards => List.unmodifiable(_rewards);
 
@@ -157,9 +175,17 @@ class AppStore extends ChangeNotifier {
   int get totalActivities => _user.totalActivities;
   double get totalWeightKg => _user.totalWeightKg;
 
-  int get verifiedCount => _activities.where((a) => a.isVerified).length;
-  int get pendingCount => _activities.where((a) => a.isPending).length;
-  int get rejectedCount => _activities.where((a) => a.isRejected).length;
+  int get verifiedCount =>
+      _activities.where((a) => a.status == ActivityStatus.approved).length;
+  int get pendingCount =>
+      _activities.where((a) => a.status == ActivityStatus.processing).length;
+  int get resubmitCount => _activities
+      .where((a) => a.status == ActivityStatus.resubmitRequired)
+      .length;
+  int get rejectedCount =>
+      _activities.where((a) => a.status == ActivityStatus.rejected).length;
+  int get failedCount =>
+      _activities.where((a) => a.status == ActivityStatus.failed).length;
 
   List<Activity> activitiesByStatus(ActivityStatus? status) {
     if (status == null) return activities;
@@ -606,79 +632,49 @@ class AppStore extends ChangeNotifier {
     return activity;
   }
 
-  /// Mengirim aktivitas baru (lewat API jika live, atau ke store lokal).
+  /// Pengajuan hanya dapat dibuat melalui API agar server menjadi satu-satunya
+  /// pihak yang menetapkan hasil verifikasi dan saldo poin.
   Future<Activity> submitActivity({
     required String category,
     required String description,
-    List<int>? photoBytes,
-    String? photoName,
+    required List<int> photoBytes,
+    required String photoName,
+    required DateTime capturedAt,
+    required double latitude,
+    required double longitude,
+    required double locationAccuracyM,
+    required DateTime locationCapturedAt,
     double? weightKg,
   }) async {
-    if (useLiveApi && _api != null && photoBytes != null) {
-      final cat = categoryByName(category);
-      final created = await _api!.uploadActivity(
-        photoBytes: photoBytes,
-        filename: photoName ?? 'activity.jpg',
-        categoryId: cat.id,
-        description: description,
-        weightKg: weightKg,
+    if (!useLiveApi || _api == null) {
+      throw const ApiException(
+        message: 'Pengajuan otomatis memerlukan koneksi ke server Go Green.',
+        isNetworkError: true,
       );
-      _activities.insert(0, created);
-      _user = _user.copyWith(totalActivities: _user.totalActivities + 1);
-      await _storage.writeUser(_user);
-      notifyListeners();
-      return created;
     }
 
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    final created = addActivity(
-      category: category,
+    final selected = _activityCategories.firstWhere(
+      (item) => item.name == category,
+      orElse: () =>
+          throw const ApiException(message: 'Kategori tidak tersedia.'),
+    );
+    final created = await _api!.uploadActivity(
+      photoBytes: photoBytes,
+      filename: photoName,
+      categoryId: selected.id,
       description: description,
-      photoUrl: photoName,
-      localPhotoBytes:
-          photoBytes == null ? null : Uint8List.fromList(photoBytes),
+      capturedAt: capturedAt,
+      latitude: latitude,
+      longitude: longitude,
+      locationAccuracyM: locationAccuracyM,
+      locationCapturedAt: locationCapturedAt,
       weightKg: weightKg,
     );
+    _activities.insert(0, created);
+    _user = _user.copyWith(totalActivities: _user.totalActivities + 1);
     await _storage.writeUser(_user);
+    notifyListeners();
     return created;
-  }
-
-  /// Menandai aktivitas sebagai terverifikasi dan mengkredit poinnya.
-  ///
-  /// Mengembalikan `false` jika id tidak ditemukan atau status bukan `pending`.
-  bool verifyActivity(String id) {
-    final index = _activities.indexWhere((a) => a.id == id);
-    if (index == -1) return false;
-
-    final activity = _activities[index];
-    if (!activity.isPending) return false;
-
-    _activities[index] = activity.copyWith(status: ActivityStatus.verified);
-
-    final newPoints = _user.points + activity.points;
-    _user = _user.copyWith(
-      points: newPoints,
-      level: levelFor(newPoints),
-      totalWeightKg: _user.totalWeightKg + (activity.weightKg ?? 0),
-    );
-    notifyListeners();
-    return true;
-  }
-
-  /// Menandai aktivitas sebagai ditolak tanpa mengubah poin.
-  bool rejectActivity(String id, {String reason = 'Tidak memenuhi syarat'}) {
-    final index = _activities.indexWhere((a) => a.id == id);
-    if (index == -1) return false;
-
-    final activity = _activities[index];
-    if (!activity.isPending) return false;
-
-    _activities[index] = activity.copyWith(
-      status: ActivityStatus.rejected,
-      rejectionReason: reason,
-    );
-    notifyListeners();
-    return true;
   }
 
   /// Menukar [reward] dengan poin pengguna (sinkron/lokal).

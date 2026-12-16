@@ -6,7 +6,7 @@ Aplikasi mobile Flutter untuk mendorong kebiasaan ramah lingkungan melalui penca
 
 - **Autentikasi & Sesi**: Splash check sesi otomatis, Login, Daftar akun, Lupa Password, dan Reset Password dengan persistensi lokal (`shared_preferences`).
 - **Beranda (Home)**: Kartu poin dan level (`Pemula`, `Penjaga Bumi`, `Eco Warrior`), statistik aktivitas & berat sampah, filter kategori, aksi terbaru, serta ringkasan notifikasi.
-- **Upload Aktivitas**: Ambil foto dari kamera/galeri (`image_picker`), pilih kategori sampah, isi perkiraan berat (kg) & deskripsi tervalidasi, dan pantau status verifikasi.
+- **Pengajuan Sampah**: Ambil foto langsung melalui kamera aplikasi (tanpa galeri), tambahkan timestamp dan GPS, pilih kategori, lalu pantau hasil verifikasi otomatis berbasis ML. Poin hanya masuk setelah disetujui server.
 - **Riwayat & Detail Aktivitas**: Ringkasan status (`Terverifikasi`, `Menunggu`, `Ditolak`), pencarian, filter tab status, dan detail aktivitas (termasuk foto bukti dan alasan penolakan).
 - **Reward & Riwayat Penukaran**: Filter reward (`Semua`, `Terjangkau`, `Termurah`), guard stok & poin saat redeem, serta riwayat voucher lengkap dengan kode yang bisa disalin.
 - **Artikel Edukasi**: Pencarian & filter kategori (`Semua`, `Panduan`, `Tips`, `Edukasi`, `Tersimpan`), bookmark tersimpan lokal/API, dan bagikan ringkasan artikel.
@@ -18,7 +18,7 @@ Aplikasi mobile Flutter untuk mendorong kebiasaan ramah lingkungan melalui penca
 - **State Management**: `provider` (`AppStore` berbasis `ChangeNotifier`)
 - **HTTP Client**: `http` (`ApiClient`, `GoGreenApi`, `ApiException`)
 - **Persistensi Lokal**: `shared_preferences` (profil, bookmark, notifikasi) + `flutter_secure_storage` (token auth)
-- **Media & UI**: `image_picker`, `google_fonts`
+- **Kamera & Lokasi**: `camera`, `geolocator`; **UI**: `google_fonts`
 
 ## Cara Menjalankan
 
@@ -36,7 +36,7 @@ Di mode demo, login menerima email dan password apa pun yang valid (password min
 ### 2. Mode Live API (Laravel Backend)
 
 Backend sudah tersedia di folder [`backend/`](backend/) pada repo ini (Laravel 13 + Sanctum + MySQL `go_green`).
-Panduan setup/run ada di [docs/backend/README.md](docs/backend/README.md), kontrak lengkap di:
+Panduan setup/run ada di [docs/backend/README.md](docs/backend/README.md), alur pengajuan kamera dan verifikasi otomatis di [docs/backend/automatic-verification.md](docs/backend/automatic-verification.md), kontrak lengkap di:
 
 - [docs/backend/api-contract.md](docs/backend/api-contract.md)
 - [docs/backend/schema.md](docs/backend/schema.md)

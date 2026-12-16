@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_green/core/api/api.dart';
 import 'package:go_green/core/storage/session_storage.dart';
+import 'package:go_green/models/models.dart';
 import 'package:go_green/screens/activity_detail_screen.dart';
 import 'package:go_green/screens/article_detail_screen.dart';
 import 'package:go_green/screens/article_screen.dart';
@@ -13,6 +14,7 @@ import 'package:go_green/screens/edit_profile_screen.dart';
 import 'package:go_green/screens/notification_list_screen.dart';
 import 'package:go_green/screens/redemption_history_screen.dart';
 import 'package:go_green/screens/reset_password_screen.dart';
+import 'package:go_green/screens/upload_activity_screen.dart';
 import 'package:go_green/state/state.dart';
 import 'package:go_green/theme.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -32,6 +34,21 @@ void main() {
     );
   }
 
+  testWidgets('UploadActivityScreen hanya menawarkan kamera, tanpa galeri',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester
+        .pumpWidget(wrap(AppStore.seeded(), const UploadActivityScreen()));
+    await tester.pump();
+    expect(find.text('Ambil Foto dengan Kamera'), findsOneWidget);
+    expect(find.textContaining('Galeri'), findsNothing);
+    expect(find.text('Kirim untuk Analisis Otomatis'), findsOneWidget);
+  });
   testWidgets('ActivityDetailScreen menampilkan alasan penolakan jika ditolak',
       (tester) async {
     final store = AppStore.seeded();
@@ -40,10 +57,11 @@ void main() {
       description: 'Botol plastik bersih 1 kg',
       weightKg: 1.5,
     );
-    store.rejectActivity(created.id, reason: 'Foto terlalu gelap');
-    final rejected = store.activities.firstWhere((a) => a.id == created.id);
+    final rejected = created.copyWith(
+        status: ActivityStatus.rejected, rejectionReason: 'Foto terlalu gelap');
 
-    await tester.pumpWidget(wrap(store, ActivityDetailScreen(activity: rejected)));
+    await tester
+        .pumpWidget(wrap(store, ActivityDetailScreen(activity: rejected)));
 
     expect(find.text('Detail Aktivitas'), findsOneWidget);
     expect(find.text('Alasan Penolakan'), findsOneWidget);
@@ -63,7 +81,8 @@ void main() {
     expect(find.textContaining('GG-'), findsOneWidget);
   });
 
-  testWidgets('ArticleDetailScreen bookmark tersimpan ke store dan filter Tersimpan',
+  testWidgets(
+      'ArticleDetailScreen bookmark tersimpan ke store dan filter Tersimpan',
       (tester) async {
     final storage = MemorySessionStorage();
     final store = AppStore.seeded(storage: storage);
@@ -231,7 +250,7 @@ void main() {
                     'status': 'verified',
                     'date': '15 Des 2026',
                     'description': 'Halaman $page',
-                    'icon': '♻️',
+                    'icon': 'Ã¢â„¢Â»Ã¯Â¸Â',
                   },
                 ],
                 'meta': {

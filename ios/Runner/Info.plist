@@ -8,10 +8,10 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Go Green</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Lokasi dipakai untuk memverifikasi waktu dan tempat pengambilan foto sampah.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Kamera dipakai untuk mengambil foto bukti aktivitas pengelolaan sampah.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Galeri dipakai untuk memilih foto bukti aktivitas pengelolaan sampah.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- Izinkan koneksi HTTP ke backend Laragon di jaringan lokal saat development. -->

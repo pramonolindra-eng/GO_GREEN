@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -36,7 +37,7 @@ class ActivityTest extends TestCase
 
     public function test_index_filters_by_status_and_search(): void
     {
-        $this->getJson('/api/activities?status=verified')
+        $this->getJson('/api/activities?status=approved')
             ->assertOk()
             ->assertJsonCount(3, 'data');
 
@@ -62,8 +63,9 @@ class ActivityTest extends TestCase
             ->assertJsonValidationErrors('photo');
     }
 
-    public function test_upload_activity_stores_photo_and_pending_points(): void
+    public function test_upload_activity_stores_photo_and_starts_processing_without_points(): void
     {
+        Queue::fake();
         Storage::fake('public');
 
         $photo = UploadedFile::fake()->createWithContent(
@@ -76,11 +78,16 @@ class ActivityTest extends TestCase
             'category_id' => 1,
             'description' => 'Mengumpulkan botol plastik di kantor',
             'weight_kg' => 1.25,
+            'captured_at' => now()->subSeconds(2)->toIso8601String(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'location_accuracy_m' => 10,
+            'location_captured_at' => now()->subSeconds(1)->toIso8601String(),
         ], ['Accept' => 'application/json']);
 
         $response->assertCreated()
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.points', 20)
+            ->assertJsonPath('data.status', 'processing')
+            ->assertJsonPath('data.points', 0)
             ->assertJsonPath('data.category', 'Plastik');
 
         $activity = Activity::query()->latest('id')->firstOrFail();
@@ -102,12 +109,12 @@ class ActivityTest extends TestCase
 
     public function test_activity_detail_returns_expected_fields(): void
     {
-        $activity = Activity::query()->where('status', 'verified')->firstOrFail();
+        $activity = Activity::query()->where('status', 'approved')->firstOrFail();
 
         $this->getJson('/api/activities/'.$activity->id)
             ->assertOk()
             ->assertJsonPath('data.id', $activity->id)
-            ->assertJsonPath('data.status', 'verified')
+            ->assertJsonPath('data.status', 'approved')
             ->assertJsonPath('data.category', 'Plastik');
     }
 }

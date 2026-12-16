@@ -28,7 +28,8 @@ class DashboardTest extends TestCase
             ->assertJsonPath('data.user.total_activities', 5)
             ->assertJsonPath('data.stats.total_activities', 5)
             ->assertJsonPath('data.stats.verified', 3)
-            ->assertJsonPath('data.stats.pending', 1)
+            ->assertJsonPath('data.stats.pending', 0)
+            ->assertJsonPath('data.stats.resubmit_required', 1)
             ->assertJsonPath('data.stats.rejected', 1)
             ->assertJsonCount(3, 'data.recent_activities');
     }

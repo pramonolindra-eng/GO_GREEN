@@ -11,10 +11,12 @@ class CategorySeeder extends Seeder
     {
         $categories = [
             ['name' => 'Plastik', 'slug' => 'plastik', 'icon' => '♻️', 'base_points' => 20],
-            ['name' => 'Organik', 'slug' => 'organik', 'icon' => '🍃', 'base_points' => 10],
-            ['name' => 'Kertas', 'slug' => 'kertas', 'icon' => '📦', 'base_points' => 15],
-            ['name' => 'Elektronik', 'slug' => 'elektronik', 'icon' => '🔌', 'base_points' => 30],
-            ['name' => 'Logam', 'slug' => 'logam', 'icon' => '🥫', 'base_points' => 25],
+            ['name' => 'Organik', 'slug' => 'organik', 'icon' => '♻️', 'base_points' => 10],
+            ['name' => 'Kertas', 'slug' => 'kertas', 'icon' => '♻️', 'base_points' => 15],
+            ['name' => 'Elektronik', 'slug' => 'elektronik', 'icon' => '🔋', 'base_points' => 30],
+            ['name' => 'Logam', 'slug' => 'logam', 'icon' => '♻️', 'base_points' => 25],
+            ['name' => 'Kaca', 'slug' => 'kaca', 'icon' => '♻️', 'base_points' => 20],
+            ['name' => 'Lainnya', 'slug' => 'lainnya', 'icon' => '♻️', 'base_points' => 5],
         ];
 
         foreach ($categories as $category) {

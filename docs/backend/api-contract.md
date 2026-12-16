@@ -1,4 +1,4 @@
-# API Contract — Go Green v1
+# API Contract â€” Go Green v1
 
 Kontrak ini **mengikuti key yang sudah dipakai UI** supaya tampilan tidak perlu dirombak.
 Base URL: `{host}/api`
@@ -6,7 +6,7 @@ Base URL: `{host}/api`
 ## 0. Aturan umum
 
 - Auth: `Authorization: Bearer <token>` (Laravel Sanctum).
-- Body: `application/json`, kecuali upload → `multipart/form-data`.
+- Body: `application/json`, kecuali upload â†’ `multipart/form-data`.
 - Semua tanggal ISO-8601 (`created_at`), plus `date` terformat untuk tampilan.
 - Pagination default `per_page=20`, maksimal `100`.
 - Response envelope & error mengikuti [`README.md#9-konvensi-response`](./README.md#9-konvensi-response).
@@ -38,7 +38,7 @@ Base URL: `{host}/api`
   "date": "10 Sep 2026",             // untuk tampilan
   "created_at": "2026-09-10T09:12:00+07:00",
   "description": "Kumpulkan botol plastik di sekitar rumah",
-  "icon": "♻️",                      // fallback emoji (UI baru pakai ikon)
+  "icon": "â™»ï¸",                      // fallback emoji (UI baru pakai ikon)
   "photo_url": "http://host/storage/activities/abc.jpg",
   "weight_kg": 1.5,
   "rejection_reason": null
@@ -52,7 +52,7 @@ Base URL: `{host}/api`
   "title": "Voucher GoPay 20K",
   "points": 500,
   "stock": 50,
-  "image": "🎁",
+  "image": "ðŸŽ",
   "image_url": null,
   "description": "Voucher saldo GoPay senilai Rp20.000",
   "can_redeem": true                 // dihitung dari poin user login
@@ -68,9 +68,9 @@ Base URL: `{host}/api`
   "category": "Panduan",
   "readTime": "5 menit",
   "read_time_minutes": 5,
-  "image": "🗑️",
+  "image": "ðŸ—‘ï¸",
   "image_url": null,
-  "content": "…",
+  "content": "â€¦",
   "published_at": "2026-09-01T08:00:00+07:00",
   "is_bookmarked": false
 }
@@ -90,29 +90,29 @@ Base URL: `{host}/api`
 
 ---
 
-## 1. Auth — `AuthController`
+## 1. Auth â€” `AuthController`
 
 | Method | Endpoint | Auth | Body / Query | Response |
 |---|---|---|---|---|
-| POST | `/api/auth/register` | – | `name, email, password, password_confirmation` | `201 { token, user }` |
-| POST | `/api/auth/login` | – | `email, password` | `{ token, user }` |
-| GET | `/api/auth/me` | ✅ | – | `{ user }` |
-| POST | `/api/auth/logout` | ✅ | – | `204` |
-| POST | `/api/auth/forgot-password` | – | `email` | `{ message }` |
-| POST | `/api/auth/reset-password` | – | `email, token, password, password_confirmation` | `{ message }` |
+| POST | `/api/auth/register` | â€“ | `name, email, password, password_confirmation` | `201 { token, user }` |
+| POST | `/api/auth/login` | â€“ | `email, password` | `{ token, user }` |
+| GET | `/api/auth/me` | âœ… | â€“ | `{ user }` |
+| POST | `/api/auth/logout` | âœ… | â€“ | `204` |
+| POST | `/api/auth/forgot-password` | â€“ | `email` | `{ message }` |
+| POST | `/api/auth/reset-password` | â€“ | `email, token, password, password_confirmation` | `{ message }` |
 
 Aturan:
-- Login salah → `422` dengan `errors.email`.
+- Login salah â†’ `422` dengan `errors.email`.
 - Rate limit login: 5/menit per IP+email.
 - Register otomatis membuat `points = 0`, `level = "Pemula"`.
 
 ---
 
-## 2. Dashboard — `DashboardController`
+## 2. Dashboard â€” `DashboardController`
 
 | Method | Endpoint | Auth | Response |
 |---|---|---|---|
-| GET | `/api/dashboard` | ✅ | `{ user, stats, recent_activities }` |
+| GET | `/api/dashboard` | âœ… | `{ user, stats, recent_activities }` |
 
 ```jsonc
 {
@@ -133,13 +133,13 @@ Aturan:
 
 ---
 
-## 3. Aktivitas — `ActivityController`
+## 3. Aktivitas â€” `ActivityController`
 
 | Method | Endpoint | Auth | Body / Query |
 |---|---|---|---|
-| GET | `/api/activities` | ✅ | `status?`, `search?`, `page`, `per_page` |
-| POST | `/api/activities` | ✅ | multipart: `photo` (wajib), `category_id`, `description`, `weight_kg?` |
-| GET | `/api/activities/{id}` | ✅ | – |
+| GET | `/api/activities` | âœ… | `status?`, `search?`, `page`, `per_page` |
+| POST | `/api/activities` | âœ… | multipart: `photo` (wajib), `category_id`, `description`, `weight_kg?` |
+| GET | `/api/activities/{id}` | âœ… | â€“ |
 
 Aturan upload:
 - `photo`: jpg/jpeg/png/webp, maks **5 MB**, minimal 640px sisi terpendek.
@@ -156,20 +156,20 @@ pending --(admin tolak)------> rejected  => rejection_reason wajib
 
 ---
 
-## 4. Reward — `RewardController` & `RedemptionController`
+## 4. Reward â€” `RewardController` & `RedemptionController`
 
 | Method | Endpoint | Auth | Body / Query |
 |---|---|---|---|
-| GET | `/api/rewards` | ✅ | `search?`, `filter?` = `affordable` \| `cheapest` |
-| GET | `/api/rewards/{id}` | ✅ | – |
-| POST | `/api/rewards/{id}/redeem` | ✅ | – |
-| GET | `/api/redemptions` | ✅ | `page`, `per_page` |
+| GET | `/api/rewards` | âœ… | `search?`, `filter?` = `affordable` \| `cheapest` |
+| GET | `/api/rewards/{id}` | âœ… | â€“ |
+| POST | `/api/rewards/{id}/redeem` | âœ… | â€“ |
+| GET | `/api/redemptions` | âœ… | `page`, `per_page` |
 
-Redeem — wajib dalam `DB::transaction`:
+Redeem â€” wajib dalam `DB::transaction`:
 
 1. Lock baris reward (`lockForUpdate`).
-2. Tolak `409` jika `stock < 1` → `"Stok reward habis."`
-3. Tolak `409` jika `user.points < reward.points` → `"Poin tidak cukup."`
+2. Tolak `409` jika `stock < 1` â†’ `"Stok reward habis."`
+3. Tolak `409` jika `user.points < reward.points` â†’ `"Poin tidak cukup."`
 4. Kurangi `stock`, kurangi `user.points`, catat `redemptions` + `point_transactions` (debit).
 5. Buat `code` unik (mis. `GG-XXXXX`).
 
@@ -185,14 +185,14 @@ Response `201`:
 
 ---
 
-## 5. Artikel — `ArticleController`
+## 5. Artikel â€” `ArticleController`
 
 | Method | Endpoint | Auth | Body / Query |
 |---|---|---|---|
-| GET | `/api/articles` | ✅ | `search?`, `category?`, `page` |
-| GET | `/api/articles/{id}` | ✅ | – |
-| POST | `/api/articles/{id}/bookmark` | ✅ | – |
-| DELETE | `/api/articles/{id}/bookmark` | ✅ | – |
+| GET | `/api/articles` | âœ… | `search?`, `category?`, `page` |
+| GET | `/api/articles/{id}` | âœ… | â€“ |
+| POST | `/api/articles/{id}/bookmark` | âœ… | â€“ |
+| DELETE | `/api/articles/{id}/bookmark` | âœ… | â€“ |
 
 `category` yang dipakai UI: `Panduan`, `Tips`, `Edukasi`.
 
@@ -202,12 +202,12 @@ Response `201`:
 
 | Method | Endpoint | Auth | Body |
 |---|---|---|---|
-| PATCH | `/api/profile` | ✅ | `name`, `email` |
-| PATCH | `/api/profile/password` | ✅ | `current_password, password, password_confirmation` |
-| GET | `/api/notifications` | ✅ | – |
-| PATCH | `/api/notifications/{id}/read` | ✅ | – |
+| PATCH | `/api/profile` | âœ… | `name`, `email` |
+| PATCH | `/api/profile/password` | âœ… | `current_password, password, password_confirmation` |
+| GET | `/api/notifications` | âœ… | â€“ |
+| PATCH | `/api/notifications/{id}/read` | âœ… | â€“ |
 
-Ganti password wajib memverifikasi `current_password` → `422` bila salah.
+Ganti password wajib memverifikasi `current_password` â†’ `422` bila salah.
 
 ---
 
@@ -215,13 +215,13 @@ Ganti password wajib memverifikasi `current_password` → `422` bila salah.
 
 | Method | Endpoint | Auth | Response |
 |---|---|---|---|
-| GET | `/api/health` | – | `{ "success": true, "data": { "status": "ok", "time": "..." } }` |
+| GET | `/api/health` | â€“ | `{ "success": true, "data": { "status": "ok", "time": "..." } }` |
 
 Dipakai Flutter untuk menampilkan status koneksi backend.
 
 ---
 
-## 8. Pemetaan layar → endpoint
+## 8. Pemetaan layar â†’ endpoint
 
 | Layar Flutter | Endpoint |
 |---|---|
@@ -247,3 +247,7 @@ Dipakai Flutter untuk menampilkan status koneksi backend.
 | 422 | Validasi gagal (`errors` terisi) |
 | 429 | Rate limit |
 | 500 | Error server (jangan bocorkan stack trace di produksi) |
+
+## Perubahan kontrak verifikasi otomatis V1.0
+
+Untuk pengajuan sampah gunakan [workflow terbaru](./automatic-verification.md). `POST /api/activities` mewajibkan foto kamera, kategori, deskripsi, `captured_at`, `latitude`, `longitude`, `location_accuracy_m`, dan `location_captured_at`; `weight_kg` opsional. Tidak ada endpoint verifikasi admin. Status sekarang `processing | approved | rejected | resubmit_required | failed`; poin awal `0` dan Laravel menjadi satu-satunya pihak yang memberikan poin setelah hasil `approved`. `GET /api/categories` menyediakan kategori aktif beserta `base_points`.

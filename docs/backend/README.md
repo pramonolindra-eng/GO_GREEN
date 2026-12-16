@@ -1,4 +1,4 @@
-# Backend — Laravel + Laragon (Go Green API)
+# Backend â€” Laravel + Laragon (Go Green API)
 
 Backend **sudah diimplementasikan** di folder [`backend/`](../../backend) pada repo ini.
 Dokumen ini menjelaskan cara menjalankan, akun demo, dan status kontrak.
@@ -13,7 +13,7 @@ Dokumen ini menjelaskan cara menjalankan, akun demo, dan status kontrak.
 | PHP | **>= 8.4.1** |
 | Laravel | 13.x |
 | Auth | Laravel Sanctum (Bearer token) |
-| Database | MySQL 8 — `go_green` (Laragon) |
+| Database | MySQL 8 â€” `go_green` (Laragon) |
 | Composer | 2.x |
 
 > Laragon di mesin ini memakai MySQL 8.4 dan PHP 8.3. Karena Laravel 13
@@ -52,18 +52,18 @@ Data mengikuti `lib/data/dummy_data.dart` di repo aplikasi.
 
 | Area | Endpoint | Status |
 |---|---|---|
-| Health | `GET /api/health` | ✅ |
-| Auth | register, login, me, logout, forgot/reset password | ✅ |
-| Dashboard | `GET /api/dashboard` | ✅ |
-| Aktivitas | list/filter/search, upload multipart, detail | ✅ |
-| Reward | list/filter, detail, redeem | ✅ |
-| Riwayat | `GET /api/redemptions` | ✅ |
-| Artikel | list/search/filter, detail, bookmark/unbookmark | ✅ |
-| Profil | update profil, ganti password | ✅ |
-| Notifikasi | list, tandai dibaca | ✅ |
-| Pagination | semua list (`per_page` maks 100) | ✅ |
-| Ledger poin | `point_transactions` + transaksi redeem | ✅ |
-| Test | 34 feature test + Pint | ✅ |
+| Health | `GET /api/health` | âœ… |
+| Auth | register, login, me, logout, forgot/reset password | âœ… |
+| Dashboard | `GET /api/dashboard` | âœ… |
+| Aktivitas | list/filter/search, upload multipart, detail | âœ… |
+| Reward | list/filter, detail, redeem | âœ… |
+| Riwayat | `GET /api/redemptions` | âœ… |
+| Artikel | list/search/filter, detail, bookmark/unbookmark | âœ… |
+| Profil | update profil, ganti password | âœ… |
+| Notifikasi | list, tandai dibaca | âœ… |
+| Pagination | semua list (`per_page` maks 100) | âœ… |
+| Ledger poin | `point_transactions` + transaksi redeem | âœ… |
+| Test | 34 feature test + Pint | âœ… |
 
 Semua route privat memakai middleware `auth:sanctum`.
 
@@ -153,3 +153,7 @@ Paginated:
 php artisan test
 php vendor/bin/pint --test
 ```
+
+## Verifikasi pengajuan otomatis (V1.0)
+
+Alur pengajuan kini kamera langsung + GPS dan diputuskan oleh job Laravel melalui ML FastAPI. Status yang aktif adalah `processing`, `approved`, `rejected`, `resubmit_required`, dan `failed`; poin baru ditambahkan setelah `approved`. Jalankan queue worker dan ML service untuk memproses pengajuan. Lihat [automatic-verification.md](./automatic-verification.md) untuk setup, field API, model, database, testing, dan batasan spoofing.

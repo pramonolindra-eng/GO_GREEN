@@ -16,20 +16,20 @@ class DashboardController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $user = $request->user()->loadCount('activities');
+        $activities = $user->activities();
 
         $stats = [
             'total_activities' => (int) $user->activities_count,
             'total_weight_kg' => (float) $user->total_weight_kg,
-            'verified' => $user->activities()->where('status', 'verified')->count(),
-            'pending' => $user->activities()->where('status', 'pending')->count(),
-            'rejected' => $user->activities()->where('status', 'rejected')->count(),
+            'approved' => (clone $activities)->where('status', 'approved')->count(),
+            'processing' => (clone $activities)->where('status', 'processing')->count(),
+            'resubmit_required' => (clone $activities)->where('status', 'resubmit_required')->count(),
+            'rejected' => (clone $activities)->where('status', 'rejected')->count(),
+            'failed' => (clone $activities)->where('status', 'failed')->count(),
+            'verified' => (clone $activities)->where('status', 'approved')->count(),
+            'pending' => (clone $activities)->where('status', 'processing')->count(),
         ];
-
-        $recent = $user->activities()
-            ->with('category')
-            ->latest()
-            ->limit(3)
-            ->get()
+        $recent = $user->activities()->with('category')->latest()->limit(3)->get()
             ->map(fn ($activity) => (new ActivityResource($activity))->resolve($request))
             ->all();
 

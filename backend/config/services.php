@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'ml' => [
+        'url' => env('ML_SERVICE_URL', 'http://127.0.0.1:9000'),
+        'timeout' => env('ML_SERVICE_TIMEOUT', 45),
+        'minimum_confidence' => env('ML_MINIMUM_CONFIDENCE', 0.75),
+    ],
 
     /*
     |--------------------------------------------------------------------------

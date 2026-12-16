@@ -58,7 +58,9 @@ class ActivityDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 _infoCard(),
-                if (activity.isRejected) ...[
+                if (activity.isRejected ||
+                    activity.status == ActivityStatus.resubmitRequired ||
+                    activity.status == ActivityStatus.failed) ...[
                   const SizedBox(height: AppSpacing.lg),
                   _rejectionCard(),
                 ],
@@ -89,8 +91,8 @@ class ActivityDetailScreen extends StatelessWidget {
   Widget _photoCard(Color tint) {
     final bytes = activity.localPhotoBytes;
     final url = activity.photoUrl;
-    final isNetworkUrl =
-        url != null && (url.startsWith('http://') || url.startsWith('https://'));
+    final isNetworkUrl = url != null &&
+        (url.startsWith('http://') || url.startsWith('https://'));
 
     Widget content;
     if (bytes != null) {
@@ -114,7 +116,29 @@ class ActivityDetailScreen extends StatelessWidget {
           borderRadius: AppRadius.lgAll,
           border: Border.all(color: AppColors.border),
         ),
-        child: content,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            content,
+            if (activity.capturedAt != null || activity.latitude != null)
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 8,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .68),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${activity.capturedAt?.toLocal() ?? ''}\n${activity.latitude?.toStringAsFixed(6) ?? '-'}, ${activity.longitude?.toStringAsFixed(6) ?? '-'}',
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -157,7 +181,7 @@ class ActivityDetailScreen extends StatelessWidget {
 
   Widget _infoCard() {
     final pointsText =
-        activity.isRejected ? '0 poin' : '+${activity.points} poin';
+        activity.isVerified ? '+${activity.points} poin' : '0 poin';
     final pointsColor = activity.isVerified
         ? AppColors.primaryDark
         : activity.isPending
@@ -184,7 +208,9 @@ class ActivityDetailScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  activity.isVerified ? 'Poin Diterima' : 'Estimasi Poin',
+                  activity.isVerified
+                      ? 'Poin Diterima'
+                      : 'Poin setelah disetujui',
                   style: AppText.caption,
                 ),
                 const SizedBox(height: 2),

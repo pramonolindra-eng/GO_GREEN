@@ -20,12 +20,21 @@ class ActivityHistoryScreen extends StatefulWidget {
 }
 
 class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
-  static const _labels = ['Semua', 'Terverifikasi', 'Menunggu', 'Ditolak'];
+  static const _labels = [
+    'Semua',
+    'Diproses',
+    'Disetujui',
+    'Ambil ulang',
+    'Ditolak',
+    'Gagal'
+  ];
   static const List<ActivityStatus?> _statuses = [
     null,
-    ActivityStatus.verified,
-    ActivityStatus.pending,
+    ActivityStatus.processing,
+    ActivityStatus.approved,
+    ActivityStatus.resubmitRequired,
     ActivityStatus.rejected,
+    ActivityStatus.failed,
   ];
 
   final _search = TextEditingController();
