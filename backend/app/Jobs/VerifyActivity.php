@@ -48,7 +48,10 @@ class VerifyActivity implements ShouldQueue
 
             $similar = Activity::query()->whereNotNull('perceptual_hash')->where('id', '!=', $locked->id)
                 ->get(['id', 'perceptual_hash'])
-                ->first(fn (Activity $candidate): bool => substr_count(decbin(hexdec($candidate->perceptual_hash) ^ hexdec($result['perceptual_hash'])), '1') <= 4);
+                ->first(fn (Activity $candidate): bool => $this->hammingDistance(
+                    (string) $candidate->perceptual_hash,
+                    (string) $result['perceptual_hash'],
+                ) <= 4);
 
             $status = match (true) {
                 $similar !== null => 'rejected',
@@ -99,6 +102,24 @@ class VerifyActivity implements ShouldQueue
                 'body' => $reason ?? 'Pengajuan sampah kamu disetujui. Poin sudah ditambahkan ke saldo.',
             ]);
         });
+    }
+
+    private function hammingDistance(string $left, string $right): int
+    {
+        if (strlen($left) !== 16 || strlen($right) !== 16 || ! ctype_xdigit($left) || ! ctype_xdigit($right)) {
+            return PHP_INT_MAX;
+        }
+
+        $distance = 0;
+        for ($index = 0; $index < 16; $index++) {
+            $xor = hexdec($left[$index]) ^ hexdec($right[$index]);
+            $distance += substr_count(decbin($xor), '1');
+            if ($distance > 4) {
+                return $distance;
+            }
+        }
+
+        return $distance;
     }
 
     public function failed(?Throwable $exception): void

@@ -131,8 +131,8 @@ class ActivityVerificationTest extends TestCase
     {
         Queue::fake();
         Http::fake(['*/predict' => Http::sequence()
-            ->push(['prediction_label' => 'plastic', 'predicted_category' => 'plastik', 'confidence' => .96, 'blur_score' => 130, 'perceptual_hash' => '4444444444444444', 'is_blurry' => false, 'model_version' => 'test'])
-            ->push(['prediction_label' => 'plastic', 'predicted_category' => 'plastik', 'confidence' => .96, 'blur_score' => 132, 'perceptual_hash' => '4444444444444444', 'is_blurry' => false, 'model_version' => 'test'])]);
+            ->push(['prediction_label' => 'plastic', 'predicted_category' => 'plastik', 'confidence' => .96, 'blur_score' => 130, 'perceptual_hash' => 'f000000000000000', 'is_blurry' => false, 'model_version' => 'test'])
+            ->push(['prediction_label' => 'plastic', 'predicted_category' => 'plastik', 'confidence' => .96, 'blur_score' => 132, 'perceptual_hash' => 'f000000000000001', 'is_blurry' => false, 'model_version' => 'test'])]);
 
         $firstId = $this->postJson('/api/activities', $this->payload())->assertCreated()->json('data.id');
         $secondId = $this->postJson('/api/activities', $this->payload([
